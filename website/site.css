@@ -78,6 +78,18 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
 .chip { font: var(--text-label); letter-spacing: 0.06em; padding: 4px 8px; border-radius: var(--radius-sm); border: 1px solid var(--line); color: var(--hull); }
 .chip.on { background: var(--hull); border-color: var(--hull); color: var(--chart); }
 .preview .scroll { overflow-x: auto; }
+.preview [hidden], .preview-bar .chips[hidden] { display: none; }
+/* Vessels / Cargoes, as in the app */
+.preview-tabs { display: flex; gap: var(--space-6); align-self: stretch; margin: calc(-1 * var(--space-3)) 0; }
+.preview-tabs button {
+  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: var(--space-1);
+  font: var(--text-small); font-weight: 500; color: var(--hull-muted); box-shadow: inset 0 -2px 0 transparent;
+}
+.preview-tabs button:hover { color: var(--hull); }
+.preview-tabs button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.preview-tabs button[aria-selected="true"] { color: var(--hull); box-shadow: inset 0 -2px 0 var(--hull); }
+.preview-tabs button span { font-weight: 400; color: var(--hull-muted); font-variant-numeric: tabular-nums; }
+.positions .kind { margin-right: var(--space-2); font: var(--text-label); letter-spacing: 0.06em; color: var(--hull-muted); }
 .positions { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 760px; }
 .positions th {
   background: var(--chart-sunk); text-align: left; font: var(--text-label); letter-spacing: 0.06em; text-transform: uppercase;

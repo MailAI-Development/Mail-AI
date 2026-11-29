@@ -88,7 +88,7 @@ export function Plans({ status, onPaid, onClose }: { status: Status; onPaid: (s:
               </div>
               <p className="price">£{price}<span>/{interval === "annual" ? "year" : "month"}</span></p>
               {interval === "annual" && <p className="muted small">£{(info.annual / 12).toFixed(2)} a month, billed yearly</p>}
-              <p className="cap">{info.cap.toLocaleString()} position emails a day</p>
+              <p className="cap">{info.cap.toLocaleString()} emails a day</p>
               <p className="muted small">{info.blurb}</p>
               {current === p ? (
                 <button disabled>Current plan</button>
@@ -104,8 +104,8 @@ export function Plans({ status, onPaid, onClose }: { status: Status; onPaid: (s:
       </div>
       {err && <p className="warn">{err}</p>}
       <p className="muted small">
-        Cancel at any time; you keep access to Mail AI until the end of the period you've paid for. Don't worry – emails that aren't position lists
-        are skipped and don't count towards the daily limit.
+        Cancel at any time; you keep access to Mail AI until the end of the period you've paid for. Emails that aren't position lists
+        or cargo orders are skipped and don't count towards the daily limit.
       </p>
     </section>
   );

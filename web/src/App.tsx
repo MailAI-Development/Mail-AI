@@ -414,6 +414,8 @@ function Workspace({ accountId }: { accountId: string }) {
           </p>
         </section>
       )}
+
+      <p className="disclaimer">Mail AI can make mistakes. Check important details against the original email.</p>
     </main>
   );
 }
@@ -458,7 +460,7 @@ function PlanLine({ s, onUpgrade }: { s: Status; onUpgrade: () => void }) {
   const usage = `${s.used_today.toLocaleString()} / ${s.daily_cap.toLocaleString()} today`;
   const paid = s.plan === "starter" || s.plan === "pro" || s.plan === "max";
   return (
-    <div className="plan" title="Position emails extracted today (UTC). Other emails are skipped and don't count.">
+    <div className="plan" title="Emails extracted today (UTC). Emails that aren't position lists or cargo orders are skipped and don't count.">
       {paid && (
         <>
           <span className="badge pro">{PLAN_INFO[s.plan as keyof typeof PLAN_INFO].name}</span>

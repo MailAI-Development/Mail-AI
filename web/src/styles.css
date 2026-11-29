@@ -319,3 +319,6 @@ table.cargo td:first-child { white-space: nowrap; min-width: 200px; }
   margin-right: var(--space-2); font: var(--text-label); letter-spacing: 0.06em; color: var(--hull-muted);
 }
 button.link.danger { color: var(--state-error); }
+
+/* Standing reminder at the foot of the workspace */
+.disclaimer { margin: var(--space-8) 0 0; text-align: center; font: var(--text-small); color: var(--hull-muted); }
