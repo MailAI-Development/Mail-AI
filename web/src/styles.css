@@ -190,7 +190,7 @@ th .arrow { font-size: 8px; width: 8px; }
 
 /* Zone cell: click to override */
 button.zone {
-  height: 26px; padding: 0 var(--space-2); border-color: transparent; background: none;
+  height: 26px; padding: 0 var(--space-2); border-color: transparent; background: none; white-space: nowrap;
   font: var(--text-label); letter-spacing: 0.06em; border-radius: var(--radius-sm);
   /* Pull back by padding + border so the zone text lines up with the column heading; the outline
      shown on hover sits in the cell's own padding. */
