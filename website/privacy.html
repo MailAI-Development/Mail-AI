@@ -42,8 +42,8 @@
       <h2>The short version</h2>
       <ul>
         <li>Mail AI has <strong>read-only</strong> access to your mail. It can't send, move or delete anything.</li>
-        <li>It only reads the folder and dates you choose, when you click <em>Extract positions</em>.</li>
-        <li>The text of position emails is sent for extraction and the results come back to your browser. <strong>We don't store your emails or the extracted positions.</strong></li>
+        <li>It only reads the folder and dates you choose, when you click <em>Extract from emails</em>, or while you have it listening for new emails.</li>
+        <li>The text of position lists and cargo orders is sent for extraction and the results come back to your browser. <strong>We don't store your emails or anything extracted from them.</strong></li>
         <li>We keep a small account record: who you are, your plan, and how many emails you processed each day.</li>
       </ul>
 
@@ -59,10 +59,10 @@
         <a href="https://account.live.com/consent/Manage" rel="noopener">account.live.com/consent/Manage</a>.
       </p>
 
-      <h2>What happens when you extract positions</h2>
+      <h2>What happens when you extract</h2>
       <ol>
         <li>Your browser fetches the emails in the folder and date range you picked, directly from Microsoft.</li>
-        <li>A quick check in your browser skips emails that don't look like position or tonnage lists. Those never leave your browser.</li>
+        <li>A quick check in your browser skips emails that don't look like position lists or cargo orders. Those never leave your browser.</li>
         <li>For the rest, the subject and plain text body are sent to Mail AI's server, which removes boilerplate (bunker clauses, signatures and the like) and sends the text to OpenAI's API to extract the vessels.</li>
         <li>The vessels come back to your browser and are shown in the table. Mail AI's server does not save the email text or the results.</li>
         <li>Your browser saves the vessel positions and cargo orders it found, with each email's sender, subject and date, so you can search them later and the same email is never extracted twice. They stay on your computer for the period you choose (14 days unless you change it), and you can clear them at any time.</li>
@@ -82,7 +82,7 @@
         </tbody>
       </table>
       <p>
-        <strong>Not kept by us:</strong> your emails, the extracted positions, or your Excel exports. Exports are created
+        <strong>Not kept by us:</strong> your emails, the extracted positions and cargo orders, or your Excel exports. Exports are created
         in your browser. Your saved positions and cargo orders, zones you set by hand and your light or dark choice are saved in your browser only.
         Your Microsoft sign-in is held by your browser, not by our server.
       </p>
@@ -98,7 +98,7 @@
         <thead><tr><th>Service</th><th>What for</th></tr></thead>
         <tbody>
           <tr><td>Microsoft</td><td>Sign-in, and reading your mail on your behalf</td></tr>
-          <tr><td>OpenAI</td><td>Extracting vessels from the text of position emails</td></tr>
+          <tr><td>OpenAI</td><td>Extracting vessels and cargo orders from the text of emails</td></tr>
           <tr><td>Cloudflare</td><td>Runs Mail AI's server and stores the account record above</td></tr>
           <tr><td>Netlify</td><td>Hosts this website and the app</td></tr>
           <tr><td>Stripe</td><td>Payments and invoices</td></tr>

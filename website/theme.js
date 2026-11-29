@@ -38,5 +38,15 @@
     }
     buttons.forEach(function (b) { b.addEventListener('click', function () { showBilling(b.getAttribute('data-billing')); }); });
     if (buttons.length) showBilling('annual');
+
+    /* Hero preview: Vessels / Cargoes tabs */
+    var tabs = document.querySelectorAll('[data-preview]');
+    tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        var which = tab.getAttribute('data-preview');
+        tabs.forEach(function (t) { t.setAttribute('aria-selected', String(t === tab)); });
+        document.querySelectorAll('.preview [data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== which; });
+      });
+    });
   });
 })();

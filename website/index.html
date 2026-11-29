@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mail AI · Vessel positions, out of your inbox</title>
-  <meta name="description" content="Mail AI reads shipbrokers' position emails and turns them into one clean table of open vessels: name, DWT, build year, open port, zone and date. Export to Excel." />
-  <meta property="og:title" content="Mail AI · Vessel positions, out of your inbox" />
-  <meta property="og:description" content="Every open vessel from your position emails, in one table. For shipbrokers." />
+  <title>Mail AI · Positions and cargoes, out of your inbox</title>
+  <meta name="description" content="Mail AI reads shipbrokers' position lists and cargo orders and turns them into two clean tables: open vessels and cargoes, with ports sorted into zones. Export to Excel." />
+  <meta property="og:title" content="Mail AI · Positions and cargoes, out of your inbox" />
+  <meta property="og:description" content="Every open vessel and cargo order from your inbox, in two tables. For shipbrokers." />
   <meta name="theme-color" content="#f4f1ea" />
   <link rel="icon" type="image/svg+xml" href="brand/logos/mailai-mark.svg" />
   <script>try { if (localStorage.getItem('mailai-theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}</script>
@@ -41,10 +41,10 @@
   <main>
     <section class="hero">
       <div class="wrap">
-        <h1 class="display">Vessel positions, out of your inbox.</h1>
+        <h1 class="display">Positions and cargoes, out of your inbox.</h1>
         <p class="lede">
-          Mail AI reads the tonnage and position lists in your mailbox and groups every open vessel into one table:
-          name, deadweight, build year, open port, zone and date.
+          Mail AI reads the position lists and cargo orders in your mailbox and sorts them into two tables:
+          open vessels with their open port and date, and cargoes with their load and discharge ports and laycan.
         </p>
         <div class="ctas">
           <a class="btn primary" href="/app/">Start free trial</a>
@@ -52,14 +52,34 @@
         </div>
         <p class="facts">Free for 7 days, no card needed. Works with Microsoft 365 and Outlook.com.</p>
 
-        <figure class="preview" aria-label="Example: positions extracted from a week of emails">
+        <figure class="preview" aria-label="Example: positions and cargo orders extracted from a week of emails">
           <div class="preview-bar">
-            <span><span class="ping"></span>&nbsp; 38 positions found from 14 emails.</span>
-            <span class="chips" aria-hidden="true">
+            <span class="preview-tabs" role="tablist" aria-label="Example tables">
+              <button type="button" role="tab" aria-selected="true" data-preview="vessels">Vessels <span>38</span></button>
+              <button type="button" role="tab" aria-selected="false" data-preview="cargoes">Cargoes <span>21</span></button>
+            </span>
+            <span class="chips" aria-hidden="true" data-panel="vessels">
               <span class="chip">FE 12</span><span class="chip on">E.MED 9</span><span class="chip">SEAS 7</span><span class="chip">CONTI 5</span>
             </span>
+            <span class="chips" aria-hidden="true" data-panel="cargoes" hidden>
+              <span class="chip on">ECSA 6</span><span class="chip">E.MED 5</span><span class="chip">W.MED 4</span><span class="chip">SEAS 3</span>
+            </span>
           </div>
-          <div class="scroll">
+          <div class="scroll" data-panel="cargoes" hidden>
+            <table class="positions">
+              <thead>
+                <tr><th>Cargo</th><th class="num">Qty</th><th>Load</th><th>Discharge</th><th>Laycan</th><th>Received</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="vessel">WHEAT</td><td class="num">30K</td><td>UPRIVER<span class="cc">AR</span></td><td>ALGERIA<span class="cc">DZ</span></td><td class="tabular">MID DEC</td><td class="meta">26 Nov 10:02</td></tr>
+                <tr class="selected"><td class="vessel">CORN</td><td class="num">50K</td><td>NUEVA PALMIRA<span class="cc">UY</span></td><td>SHUWAIKH<span class="cc">KW</span></td><td class="tabular">SPOT</td><td class="meta">26 Nov 09:31</td></tr>
+                <tr><td class="vessel">SBM</td><td class="num">40K</td><td>RIO GRANDE<span class="cc">BR</span></td><td>INDONESIA<span class="cc">ID</span></td><td class="tabular">3-9 DEC</td><td class="meta">25 Nov 16:48</td></tr>
+                <tr><td class="vessel"><span class="kind">TC</span>GRAINS</td><td class="num">–</td><td>SINGAPORE<span class="cc">SG</span></td><td>FUJAIRAH<span class="cc">AE</span></td><td class="tabular">SPOT-5 DEC</td><td class="meta">25 Nov 12:15</td></tr>
+                <tr><td class="vessel">ROCK PHOSPHATE</td><td class="num">35K</td><td>JORF LASFAR<span class="cc">MA</span></td><td>SAMSUN<span class="cc">TR</span></td><td class="tabular">8-11 DEC</td><td class="meta">25 Nov 10:20</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="scroll" data-panel="vessels">
             <table class="positions">
               <thead>
                 <tr><th>Vessel</th><th class="num">DWT</th><th class="num">Built</th><th>Open</th><th>Zone</th><th>Date</th><th>Received</th></tr>
@@ -88,17 +108,17 @@
           <li>
             <span class="n">01</span>
             <h3>Sign in with Microsoft</h3>
-            <p>Use the account your position lists arrive in. Mail AI only asks to read your mail.</p>
+            <p>Use the account your position lists and cargo orders arrive in. Mail AI only asks to read your mail.</p>
           </li>
           <li>
             <span class="n">02</span>
             <h3>Pick a folder and dates</h3>
-            <p>Choose the folder your position lists go to and how far back to look. Emails that aren't position lists are skipped.</p>
+            <p>Choose the folder to read and how far back to look. Emails that aren't position lists or cargo orders are skipped.</p>
           </li>
           <li>
             <span class="n">03</span>
-            <h3>Get one table</h3>
-            <p>Every open vessel appears in one table, sorted into zones. You can export it to Excel whenever you need to.</p>
+            <h3>Get two tables</h3>
+            <p>Open vessels and cargo orders each get their own table, sorted into zones. You can export either to Excel whenever you need to.</p>
           </li>
         </ol>
       </div>
@@ -109,9 +129,10 @@
       <div class="wrap split">
         <h2 class="title">What you get</h2>
         <ul class="points">
-          <li>The name, DWT, build year, open port and date of every open vessel</li>
+          <li>Every open vessel, with its DWT, build year, open port and date</li>
+          <li>Every cargo order, with its quantity, load and discharge ports, laycan and commission</li>
           <li>Ports sorted into zones, from FE and SEAS to W.MED and CONTI</li>
-          <li>Fixed vessels and cargo orders left out</li>
+          <li>The same vessel or cargo from several brokers shown once</li>
           <li>An Excel export with filters, ready to work from</li>
         </ul>
       </div>
@@ -132,7 +153,7 @@
             <div class="name"><h3>Starter</h3></div>
             <p class="price"><span data-monthly="£19" data-annual="£190">£190</span><span data-monthly="/month" data-annual="/year">/year</span></p>
             <p class="per" data-monthly="Billed monthly" data-annual="£15.83 a month, billed yearly">£15.83 a month, billed yearly</p>
-            <p class="cap">100 position emails a day</p>
+            <p class="cap">100 emails a day</p>
             <p class="blurb">For a light inbox or trying it on one desk</p>
             <a class="btn" href="/app/">Start free trial</a>
           </div>
@@ -140,15 +161,15 @@
             <div class="name"><h3>Pro</h3><span class="badge">Most popular</span></div>
             <p class="price"><span data-monthly="£49" data-annual="£490">£490</span><span data-monthly="/month" data-annual="/year">/year</span></p>
             <p class="per" data-monthly="Billed monthly" data-annual="£40.83 a month, billed yearly">£40.83 a month, billed yearly</p>
-            <p class="cap">500 position emails a day</p>
-            <p class="blurb">For a working broker's daily position lists</p>
+            <p class="cap">500 emails a day</p>
+            <p class="blurb">For a working broker's daily inbox</p>
             <a class="btn primary" href="/app/">Start free trial</a>
           </div>
           <div class="plan">
             <div class="name"><h3>Max</h3></div>
             <p class="price"><span data-monthly="£99" data-annual="£990">£990</span><span data-monthly="/month" data-annual="/year">/year</span></p>
             <p class="per" data-monthly="Billed monthly" data-annual="£82.50 a month, billed yearly">£82.50 a month, billed yearly</p>
-            <p class="cap">1,500 position emails a day</p>
+            <p class="cap">1,500 emails a day</p>
             <p class="blurb">For heavy inboxes and busy desks</p>
             <a class="btn" href="/app/">Start free trial</a>
           </div>
@@ -169,7 +190,7 @@
           </details>
           <details>
             <summary>What can Mail AI see, and is anything stored?</summary>
-            <p>Mail AI asks Microsoft for read-only access to your mail. It reads the folder and dates you pick, sends the text of position emails for extraction, and shows you the results. Email content isn't stored. The <a href="privacy.html">privacy page</a> has the details.</p>
+            <p>Mail AI asks Microsoft for read-only access to your mail. It reads the folder and dates you pick, sends the text of position lists and cargo orders for extraction, and shows you the results. Email content isn't stored on our server. The <a href="privacy.html">privacy page</a> has the details.</p>
           </details>
           <details>
             <summary>Do I need to install anything?</summary>
@@ -177,7 +198,7 @@
           </details>
           <details>
             <summary>How does the free trial work?</summary>
-            <p>You get 7 days and up to 100 position emails a day, with no card. When the trial ends, pick a plan to keep going.</p>
+            <p>You get 7 days and up to 100 emails a day, with no card. When the trial ends, pick a plan to keep going.</p>
           </details>
           <details>
             <summary>Can I change plan or cancel?</summary>
@@ -191,7 +212,7 @@
       <div class="wrap">
         <div class="cta-band">
           <h2 class="title">Try it on your own inbox</h2>
-          <p>Sign in with Microsoft and see last week's position emails as one table.</p>
+          <p>Sign in with Microsoft and see last week's positions and cargoes, each in one table.</p>
           <a class="btn primary" href="/app/">Start free trial</a>
         </div>
       </div>

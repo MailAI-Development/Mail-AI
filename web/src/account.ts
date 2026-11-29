@@ -20,7 +20,7 @@ export type Status = {
 
 export const PLAN_INFO: Record<Plan, { name: string; cap: number; monthly: number; annual: number; blurb: string }> = {
   starter: { name: "Starter", cap: 100, monthly: 19, annual: 190, blurb: "For a light inbox or trying it on one desk." },
-  pro: { name: "Pro", cap: 500, monthly: 49, annual: 490, blurb: "For a working broker's daily position lists." },
+  pro: { name: "Pro", cap: 500, monthly: 49, annual: 490, blurb: "For a working broker's daily inbox." },
   max: { name: "Max", cap: 1500, monthly: 99, annual: 990, blurb: "For heavy inboxes and busy desks." },
 };
 
