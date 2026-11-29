@@ -3,7 +3,7 @@
  * Holds the OpenAI key server-side; the web app at mailai.uk/app is its only client.
  *
  *   POST /v2/extract   Authorization: Bearer <Microsoft ID token>  (web app)  or X-App-Token (eval scripts)
- *                      body {"subject", "body"} -> {"vessels": [...]}; prompt, schema and cleanup in extract.js
+ *                      body {"subject", "body"} -> {"vessels": [...], "cargoes": [...]}; prompt, schema and cleanup in extract.js
  *   GET  /v2/me        plan, trial and usage for the signed-in user (account.js)
  *   POST /v2/checkout, /v2/checkout/confirm, /v2/billing-portal, /stripe/webhook   Stripe billing (stripe.js)
  *   POST /kofi/webhook legacy: records Ko-fi payments (kofi.js)
@@ -15,7 +15,7 @@
  * D1 binding DB (migrations/): users (incl. Stripe plan), subscriptions (Ko-fi), usage, grants.
  */
 
-import { SYSTEM_PROMPT, RESPONSE_FORMAT, trimBody, cleanVessels } from "./extract.js";
+import { SYSTEM_PROMPT, RESPONSE_FORMAT, trimBody, cleanVessels, cleanCargoes } from "./extract.js";
 import { verifyMicrosoftToken } from "./auth.js";
 import { getOrCreateUser, getStatus, consume, refund } from "./account.js";
 import { handleKofiPayment } from "./kofi.js";
@@ -203,7 +203,7 @@ ${trimBody(body.body)}`;
     }
     const data = await resp.json();
     const parsed = JSON.parse(data.choices[0].message.content);
-    return json(200, { vessels: cleanVessels(parsed.vessels) });
+    return json(200, { vessels: cleanVessels(parsed.vessels), cargoes: cleanCargoes(parsed.cargoes) });
   } catch (e) {
     // Never log email content; only the error.
     console.log(`v2 extract failed: ${e}`);

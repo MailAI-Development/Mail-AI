@@ -157,9 +157,21 @@ td { height: 40px; padding: 0 var(--space-3); border-bottom: 1px solid var(--lin
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr { cursor: default; }
 tbody tr:hover td { background: color-mix(in srgb, var(--chart-sunk) 45%, var(--chart-raised)); }
-/* The vessel you're on: a 3px signal bar on the leading edge (the system's one coloured-edge exception). */
+/* The row you're on: shaded. A pinned row: the 3px signal bar on the leading edge (the system's one coloured-edge exception). */
 tbody tr[aria-selected="true"] td { background: var(--chart-sunk); }
-tbody tr[aria-selected="true"] td:first-child { box-shadow: inset 3px 0 0 var(--signal); }
+tbody tr.pinned td:first-child { box-shadow: inset 3px 0 0 var(--signal); }
+
+/* First cell: pin, TC tag, name and ×N on one centred line */
+.lead { display: inline-flex; align-items: center; white-space: nowrap; }
+/* Pin: shows on hover (or keyboard focus), stays once pinned */
+button.pin {
+  width: 22px; height: 22px; padding: 0; margin: 0 var(--space-1) 0 calc(-1 * var(--space-1));
+  display: inline-grid; place-items: center; border-color: transparent; background: none; color: var(--hull-muted);
+  opacity: 0;
+}
+tbody tr:hover button.pin, button.pin:focus-visible, button.pin.on { opacity: 1; }
+button.pin:hover:not(:disabled) { background: none; border-color: var(--line-strong); }
+button.pin.on { color: var(--signal-ink); }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 td.nowrap, td.muted { font-variant-numeric: tabular-nums; }
 .clip { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -180,10 +192,13 @@ th .arrow { font-size: 8px; width: 8px; }
 button.zone {
   height: 26px; padding: 0 var(--space-2); border-color: transparent; background: none;
   font: var(--text-label); letter-spacing: 0.06em; border-radius: var(--radius-sm);
+  /* Pull back by padding + border so the zone text lines up with the column heading; the outline
+     shown on hover sits in the cell's own padding. */
+  margin-left: calc(-1 * (var(--space-2) + 1px));
 }
 button.zone:hover:not(:disabled) { border-color: var(--line-strong); background: none; }
 button.zone.unknown { color: var(--hull-muted); font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 13px; border: 1px dashed var(--line-strong); }
-td select { height: 28px; font: var(--text-small); padding: 0 var(--space-2); }
+td select { height: 28px; font: var(--text-small); padding: 0 var(--space-2); margin-left: calc(-1 * (var(--space-2) + 1px)); }
 
 /* ── Paywall, plans, checkout ───────────────────────────────────────── */
 .paywall {
@@ -274,11 +289,33 @@ button.listen.on { border-color: var(--hull); }
 .db-line .link { margin-left: auto; }
 /* A position that arrived while listening */
 tbody tr.fresh td:first-child { box-shadow: inset 3px 0 0 var(--hull); }
+tbody tr.pinned.fresh td:first-child { box-shadow: inset 3px 0 0 var(--signal); } /* pinned wins */
 /* "×3" on a vessel: opens its earlier sightings underneath */
 button.sightings {
-  height: 22px; padding: 0 var(--space-2); margin-left: var(--space-2); vertical-align: 1px;
+  height: 22px; padding: 0 var(--space-2); margin-left: var(--space-2);
   font: var(--text-small); color: var(--hull-muted); font-variant-numeric: tabular-nums;
 }
 button.sightings.on { background: var(--hull); border-color: var(--hull); color: var(--chart); }
 tbody tr.sighting td { background: var(--chart-sunk); font-size: 13px; }
 tbody tr.sighting td:first-child { padding-left: var(--space-6); }
+
+/* Vessels / Cargoes tabs */
+.tabs { display: flex; gap: var(--space-6); border-bottom: 1px solid var(--line); margin-bottom: var(--space-4); }
+.tab {
+  height: 40px; padding: 0; border: 0; border-radius: 0; background: none;
+  font-weight: 500; color: var(--hull-muted); box-shadow: inset 0 -2px 0 transparent;
+}
+.tab:hover:not(:disabled) { background: none; color: var(--hull); }
+.tab.on { color: var(--hull); box-shadow: inset 0 -2px 0 var(--hull); }
+.tab span { margin-left: var(--space-1); font-weight: 400; color: var(--hull-muted); font-variant-numeric: tabular-nums; }
+.tab-empty { margin: var(--space-8) 0; }
+
+/* Cargo table: places can be long ("RIZHAO / QINGDAO / NINGBO"), so they wrap */
+table.cargo td.place { min-width: 140px; max-width: 220px; white-space: normal; }
+/* Cargo name, like the vessel name: one line, never squeezed by the other columns */
+table.cargo td:first-child { white-space: nowrap; min-width: 200px; }
+.clip.narrow { max-width: 160px; }
+.kind {
+  margin-right: var(--space-2); font: var(--text-label); letter-spacing: 0.06em; color: var(--hull-muted);
+}
+button.link.danger { color: var(--state-error); }
