@@ -1,13 +1,13 @@
 /**
  * Dev only: a made-up mailbox for trying the app without real position emails. Shown as the folder
  * "Sample emails (dev)" when running `npx vite` locally; never part of the production build.
- * Two emails "arrive" 90 seconds and 3 minutes after the page loads, to try listening.
+ * Three emails "arrive" 90 seconds, 2 minutes and 3 minutes after the page loads, to try listening.
  * Clear saved positions to run it again from scratch.
  */
 import type { Folder, Message } from "./graph";
 
 export const DEMO_FOLDER = "demo-folder";
-export const demoFolder: Folder = { id: DEMO_FOLDER, name: "Sample emails (dev)", depth: 0, total: 6 };
+export const demoFolder: Folder = { id: DEMO_FOLDER, name: "Sample emails (dev)", depth: 0, total: 9 };
 
 const loaded = Date.now();
 const ago = (hours: number) => new Date(loaded - hours * 3600e3).toISOString();
@@ -63,6 +63,55 @@ KESTREL BAY OPEN MERSIN 09 DEC
 Rest as per previous list.
 
 North Sea Chartering (demo)`,
+  },
+  {
+    id: "demo-7", at: ago(30), received: ago(30), from: "chartering@baltic-demo.test",
+    subject: "45,000 MT 10PCT WHEAT - ROUEN / ALGIERS",
+    body: `Gd day
+
+Pls offer firm for acct GRAINCO (demo):
+
+45,000 MT 10 PCT MOLOO BULK WHEAT SF ABT 46'
+1SB ROUEN / 1SB ALGIERS
+LAYCAN 10/18 DEC
+8,000 SSHEX EIU / 5,000 FHEX EIU
+3.75 PCT TTL
+
+Pls revert
+Baltic Desk (demo)`,
+  },
+  {
+    id: "demo-8", at: ago(6), received: ago(6), from: "ops@harbourline-demo.test",
+    subject: "Orders - pls propose",
+    body: `Pls propose suitable tonnage:
+
+1) ACC ORELINE (DEMO)
+SUPRAMAX / ULTRAMAX, GEARED, MAX 15 YRS
+DELY SINGAPORE
+1 TCT VIA INDONESIA WITH COAL
+REDEL WCI
+LAYCAN 12/16 DEC
+DUR ABT 25-30 DAYS
+3.75 PCT ADCOM
+
+2) Rouen / Algiers 45,000 mt 10pct wheat
+10-18 Dec, 8,000 sshex / 5,000 fhex
+3.75 pct
+
+Harbourline Ops (demo)`,
+  },
+  {
+    id: "demo-9", at: after(120), received: after(120), from: "chartering@baltic-demo.test",
+    subject: "FRESH CARGO - 30K SUGAR SANTOS / CHITTAGONG",
+    body: `Fully firm:
+
+30,000 MT 10PCT BAGGED SUGAR
+SANTOS / CHITTAGONG
+END DEC
+2,500 / 1,500 SSHEX
+2.5 PCT TTL
+
+Baltic Desk (demo)`,
   },
   {
     id: "demo-5", at: after(90), received: after(90), from: "ops@harbourline-demo.test",

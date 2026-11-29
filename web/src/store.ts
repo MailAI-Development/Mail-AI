@@ -1,9 +1,9 @@
 /**
  * The vessel database: every email Mail AI has read, with the positions found in it, kept in this browser
  * (IndexedDB) and never on our server. One database per Microsoft account, so two people sharing a computer
- * don't see each other's positions. Emails with no positions are kept too, so they're never extracted twice.
+ * don't see each other's positions. Emails with nothing in them are kept too, so they're never extracted twice.
  */
-import type { Vessel } from "./extract";
+import type { Cargo, Vessel } from "./extract";
 
 export type StoredEmail = {
   id: string; // Graph message id
@@ -12,6 +12,7 @@ export type StoredEmail = {
   subject: string;
   webLink: string;
   vessels: Vessel[];
+  cargoes?: Cargo[]; // absent on emails saved before cargo orders were extracted: those get read again
 };
 
 const STORE = "emails";
@@ -51,11 +52,11 @@ export class VesselStore {
     return req(this.tx("readonly").getAll() as IDBRequest<StoredEmail[]>);
   }
 
-  /** Which of these message ids are already stored. */
+  /** Which of these message ids are already stored (with both vessels and cargoes extracted). */
   async known(ids: string[]): Promise<Set<string>> {
     const s = this.tx("readonly");
-    const hits = await Promise.all(ids.map((id) => req(s.getKey(id))));
-    return new Set(hits.filter((k): k is string => typeof k === "string"));
+    const hits = (await Promise.all(ids.map((id) => req(s.get(id))))) as (StoredEmail | undefined)[];
+    return new Set(hits.filter((e): e is StoredEmail => !!e && Array.isArray(e.cargoes)).map((e) => e.id));
   }
 
   put(e: StoredEmail): Promise<unknown> {

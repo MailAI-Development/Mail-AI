@@ -36,3 +36,17 @@ cd proxy && npx wrangler@4 dev --port 8787
 
 gpt-5.4-nano with the v2 prompt scored 40–42/45 and varied run to run; larger models (gpt-5.5, gpt-5.6-*)
 were no more accurate and slower.
+
+## Cargo orders
+
+The same call also returns cargo orders (`cargoes`: voyage orders and time charters). `run_cargo.py` scores them
+against `C:\dev\mailai-samples\cargo\expected.json` (31 emails, 50 orders; key format in the script's docstring).
+An order is "found" when its load/delivery and discharge/redelivery match, and "fully correct" when kind, cargo,
+quantity and laycan are right too.
+
+```sh
+.venv/Scripts/python -X utf8 eval/run_cargo.py http://127.0.0.1:8787 C:/dev/mailai-samples/cargo C:/dev/mailai-samples/cargo/expected.json --runs 3 --detail
+```
+
+Nov 2026, gpt-5.4-mini: 48–49/50 fully correct, ~1 s per email. Adding cargo to the prompt left the vessel eval at
+45/45. Always run both evals after changing `proxy/extract.js`.

@@ -2,27 +2,21 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { AccountInfo } from "@azure/msal-browser";
 import { initAuth, signIn, signOut } from "./auth";
 import { listFolders, listMessages, type Folder, type Message } from "./graph";
-import { extractVessels, looksRelevant, pool, type Vessel } from "./extract";
-import { loadZones, setOverride, UNKNOWN, zoneCodes, zoneFor } from "./zones";
-import { openDateKey } from "./dates";
-import { downloadXlsx } from "./xlsx";
+import { extractEmail, looksRelevant, pool } from "./extract";
+import { loadZones } from "./zones";
 import { KEEP_OPTIONS, keepDays, keepSince, setKeepDays, VesselStore, type StoredEmail } from "./store";
 import { confirmCheckout, fetchStatus, LimitError, openBillingPortal, PLAN_INFO, type Status } from "./account";
 import { Plans } from "./Plans";
 import { Mark, Ping, ThemeToggle, Wake } from "./Brand";
 import { currentTheme, setTheme } from "./theme";
+import { VesselTable } from "./VesselTable";
+import { CargoTable } from "./CargoTable";
+import type { ZoneProps } from "./table";
 
-type Row = Vessel & { key: string; received: string; from: string; subject: string; webLink: string };
-type View = Row & { zone: string; dateKey: number | null; earlier: View[] }; // earlier: older sightings of the vessel
-type SortCol = "name" | "dwt_k" | "built" | "open_location" | "zone" | "dateKey" | "received" | "from";
-type Sort = { col: SortCol; dir: 1 | -1 };
-type Progress = { checked: number; known: number; relevant: number; done: number; found: number; failed: { subject: string; error: string }[] };
+type Progress = { checked: number; known: number; relevant: number; done: number; found: number; cargoes: number; failed: { subject: string; error: string }[] };
 
 const PARALLEL = 6;
 const day = (d: Date) => d.toISOString().slice(0, 10);
-const fmtReceived = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-
 export default function App() {
   const [phase, setPhase] = useState<"loading" | "out" | "in" | "error">("loading");
   const [account, setAccount] = useState<AccountInfo | null>(null);
@@ -96,19 +90,14 @@ function Workspace({ accountId }: { accountId: string }) {
   const [store, setStore] = useState<VesselStore | null>(null);
   const [emails, setEmails] = useState<StoredEmail[]>([]);
   const [keep, setKeep] = useState(keepDays());
-  const [open, setOpen] = useState<Set<string>>(new Set()); // vessels whose earlier sightings are shown
+  const [tab, setTab] = useState<"vessels" | "cargoes">("vessels");
   const [listening, setListening] = useState(false);
   const [listenInfo, setListenInfo] = useState<{ checked: Date | null; found: number; error: string }>({ checked: null, found: 0, error: "" });
   const [fresh, setFresh] = useState<Set<string>>(new Set()); // rows that arrived while listening
-  const [filter, setFilter] = useState("");
-  const [sort, setSort] = useState<Sort>({ col: "received", dir: -1 });
-  const [zoneFilter, setZoneFilter] = useState<Set<string>>(new Set());
   const [zonesReady, setZonesReady] = useState(false);
   const [zoneVersion, setZoneVersion] = useState(0); // bumps when the user overrides a port's zone
-  const [editing, setEditing] = useState<string | null>(null); // row key whose zone is being edited
-  // Zones set by hand on rows with no open location (nothing to remember them by, so they last for this visit).
+  // Zones set by hand on rows with no place (nothing to remember them by, so they last for this visit).
   const [rowZones, setRowZones] = useState<Record<string, string>>({});
-  const [selected, setSelected] = useState<string | null>(null); // row key: the vessel you're on
   const [status, setStatus] = useState<Status | null>(null);
   const [limitHit, setLimitHit] = useState<LimitError["reason"] | null>(null);
   const [showPlans, setShowPlans] = useState(false);
@@ -139,10 +128,8 @@ function Workspace({ accountId }: { accountId: string }) {
 
   // Open this account's database, drop anything past the keep window, load the rest.
   useEffect(() => {
-    let s: VesselStore;
     VesselStore.open(accountId)
-      .then(async (opened) => {
-        s = opened;
+      .then(async (s) => {
         await s.prune(keepSince());
         setEmails(await s.all());
         setStore(s);
@@ -157,8 +144,18 @@ function Workspace({ accountId }: { accountId: string }) {
     if (from < day(keepSince(days))) setFrom(day(keepSince(days)));
   }
 
+  // Clearing takes two clicks: the first arms it for a few seconds, the second deletes.
+  const [clearArmed, setClearArmed] = useState(false);
+  useEffect(() => {
+    if (!clearArmed) return;
+    const t = setTimeout(() => setClearArmed(false), 4000);
+    return () => clearTimeout(t);
+  }, [clearArmed]);
+
   async function clearAll() {
-    if (!store || !confirm("Delete every saved position from this browser? Your emails aren't affected.")) return;
+    if (!store) return;
+    if (!clearArmed) return setClearArmed(true);
+    setClearArmed(false);
     await store.clear();
     setEmails([]);
     setFresh(new Set());
@@ -181,12 +178,15 @@ function Workspace({ accountId }: { accountId: string }) {
     await pool(relevant, PARALLEL, async (m: Message) => {
       if (stop.current || limited) return;
       try {
-        const vessels = await extractVessels(m.subject, m.body);
-        const e: StoredEmail = { id: m.id, received: m.received, from: m.from, subject: m.subject, webLink: m.webLink, vessels };
+        const { vessels, cargoes } = await extractEmail(m.subject, m.body);
+        const e: StoredEmail = { id: m.id, received: m.received, from: m.from, subject: m.subject, webLink: m.webLink, vessels, cargoes };
         await store.put(e);
         setEmails((cur) => [...cur.filter((x) => x.id !== e.id), e]);
         p.found += vessels.length;
-        if (live && vessels.length) setFresh((cur) => new Set([...cur, ...vessels.map((_, i) => `${m.id}:${i}`)]));
+        p.cargoes += cargoes.length;
+        if (live && (vessels.length || cargoes.length)) {
+          setFresh((cur) => new Set([...cur, ...vessels.map((_, i) => `${m.id}:${i}`), ...cargoes.map((_, i) => `${m.id}:c${i}`)]));
+        }
       } catch (err) {
         if (err instanceof LimitError) {
           // Trial over or daily cap reached: stop, keep what we have.
@@ -208,7 +208,7 @@ function Workspace({ accountId }: { accountId: string }) {
     stop.current = false;
     setRunning(true);
     setLimitHit(null);
-    const p: Progress = { checked: 0, known: 0, relevant: 0, done: 0, found: 0, failed: [] };
+    const p = newProgress();
     setProgress({ ...p });
     const bump = () => setProgress({ ...p, failed: [...p.failed] });
     const timer = setInterval(bump, 250);
@@ -253,7 +253,7 @@ function Workspace({ accountId }: { accountId: string }) {
       busy.current = true;
       stop.current = false;
       const started = new Date();
-      const p: Progress = { checked: 0, known: 0, relevant: 0, done: 0, found: 0, failed: [] };
+      const p = newProgress();
       try {
         for await (const page of listMessages(folderId, since, new Date(Date.now() + 864e5))) {
           if (cancelled) break;
@@ -263,8 +263,8 @@ function Workspace({ accountId }: { accountId: string }) {
           }
         }
         since = new Date(started.getTime() - 5 * 60e3); // overlap a little; already-seen emails are skipped for free
-        setListenInfo((i) => ({ checked: started, found: i.found + p.found, error: p.failed[0]?.error ?? "" }));
-        if (p.found) fetchStatus().then(setStatus).catch(() => {});
+        setListenInfo((i) => ({ checked: started, found: i.found + p.found + p.cargoes, error: p.failed[0]?.error ?? "" }));
+        if (p.found || p.cargoes) fetchStatus().then(setStatus).catch(() => {});
       } catch (e) {
         setListenInfo((i) => ({ ...i, checked: started, error: String((e as Error).message || e) }));
       } finally {
@@ -282,7 +282,7 @@ function Workspace({ accountId }: { accountId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listening, store, folderId]);
 
-  // While the tab is in the background, show the count of new positions in its title.
+  // While the tab is in the background, show the count of new rows in its title.
   const unseenCount = useRef(0);
   useEffect(() => {
     const reset = () => {
@@ -303,152 +303,19 @@ function Workspace({ accountId }: { accountId: string }) {
     prevFresh.current = fresh.size;
   }, [fresh]);
 
-  const rows: Row[] = useMemo(
-    () =>
-      emails.flatMap((m) =>
-        m.vessels.map((v, i) => ({ ...v, key: `${m.id}:${i}`, received: m.received, from: m.from, subject: m.subject, webLink: m.webLink })),
-      ),
+  const counts = useMemo(
+    () => ({
+      vessels: emails.reduce((n, e) => n + e.vessels.length, 0),
+      cargoes: emails.reduce((n, e) => n + (e.cargoes?.length ?? 0), 0),
+    }),
     [emails],
-  );
-
-  const views: View[] = useMemo(() => {
-    const all = rows.map((r) => ({
-      ...r,
-      zone: !zonesReady ? "" : r.open_location ? zoneFor(r.open_location, r.open_country) : rowZones[r.key] ?? UNKNOWN,
-      dateKey: openDateKey(r.open_date, r.received),
-      earlier: [] as View[],
-    }));
-    // One row per vessel: its most recent position, with the older sightings tucked underneath.
-    const byVessel = new Map<string, View[]>();
-    for (const v of all) {
-      const k = vesselKey(v.name);
-      byVessel.set(k, [...(byVessel.get(k) ?? []), v]);
-    }
-    return [...byVessel.values()].map((group) => {
-      const [now, ...earlier] = group.sort((a, b) => b.received.localeCompare(a.received));
-      // Size and build year don't change, so fill them from any sighting.
-      const dwt_k = now.dwt_k ?? earlier.find((e) => e.dwt_k != null)?.dwt_k ?? null;
-      const built = now.built ?? earlier.find((e) => e.built != null)?.built ?? null;
-      return { ...now, dwt_k, built, earlier };
-    });
-  }, [rows, zonesReady, zoneVersion, rowZones]); // zoneVersion: recompute after an override
-
-  const zoneCounts = useMemo(() => {
-    const c = new Map<string, number>();
-    for (const v of views) c.set(v.zone, (c.get(v.zone) ?? 0) + 1);
-    return [...c].sort((a, b) => b[1] - a[1]);
-  }, [views]);
-
-  const shown = useMemo(() => {
-    const q = filter.trim().toUpperCase();
-    const blank = (v: unknown) => v == null || v === "" || v === UNKNOWN;
-    const { col, dir } = sort;
-    return views
-      .filter(
-        (r) =>
-          (zoneFilter.size === 0 || zoneFilter.has(r.zone)) &&
-          (!q ||
-            [r.name, r.open_location, r.open_country, r.zone, r.open_date, r.from, r.subject, r.dwt_k && `${r.dwt_k}K`, r.built]
-              .some((v) => v != null && String(v).toUpperCase().includes(q))),
-      )
-      .sort((a, b) => {
-        const x = a[col], y = b[col];
-        if (blank(x) || blank(y)) return blank(x) === blank(y) ? 0 : blank(x) ? 1 : -1; // blanks always last
-        const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
-        return c * dir || b.received.localeCompare(a.received) || a.key.localeCompare(b.key);
-      });
-  }, [views, filter, zoneFilter, sort]);
-
-  const toggleZone = (z: string) =>
-    setZoneFilter((cur) => {
-      const next = new Set(cur);
-      if (next.has(z)) next.delete(z);
-      else next.add(z);
-      return next;
-    });
-
-  const th = (label: string, col: SortCol, num = false) => (
-    <th className={num ? "num" : undefined} aria-sort={sort.col === col ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
-      <button
-        className="sort"
-        onClick={() => setSort((s) => ({ col, dir: s.col === col ? (s.dir === 1 ? -1 : 1) : col === "received" ? -1 : 1 }))}
-      >
-        {label}
-        <span className="arrow">{sort.col === col ? (sort.dir === 1 ? "▲" : "▼") : ""}</span>
-      </button>
-    </th>
-  );
-
-  const row = (r: View, sub: boolean) => (
-                  <tr
-                    key={r.key} aria-selected={selected === r.key}
-                    className={[sub && "sighting", fresh.has(r.key) && "fresh"].filter(Boolean).join(" ") || undefined}
-                    onClick={(e) => (e.target as HTMLElement).closest("a,button,select") || setSelected(r.key)}
-                  >
-                    <td className={sub ? "muted" : "strong"}>
-                      {sub ? "Earlier" : r.name}
-                      {!sub && r.earlier.length > 0 && (
-                        <button
-                          className={open.has(r.key) ? "sightings on" : "sightings"} aria-expanded={open.has(r.key)}
-                          title={`In ${r.earlier.length + 1} emails. ${open.has(r.key) ? "Hide" : "Show"} the earlier ones`}
-                          onClick={() => setOpen((cur) => {
-                            const next = new Set(cur);
-                            if (!next.delete(r.key)) next.add(r.key);
-                            return next;
-                          })}
-                        >
-                          ×{r.earlier.length + 1}
-                        </button>
-                      )}
-                    </td>
-                    <td className="num">{r.dwt_k != null ? `${r.dwt_k}K` : "–"}</td>
-                    <td className="num">{r.built ?? "–"}</td>
-                    <td>
-                      {r.open_location ?? "–"}
-                      {r.open_country && <span className="cc" title="Country">{r.open_country}</span>}
-                    </td>
-                    <td>
-                      {editing === r.key ? (
-                        <select
-                          autoFocus value={r.zone === UNKNOWN ? "" : r.zone}
-                          onChange={(e) => {
-                            const zone = e.target.value || null;
-                            if (r.open_location) {
-                              // Remembered for the port, so every row (and future scans) opening there follows.
-                              setOverride(r.open_location, zone);
-                              setZoneVersion((v) => v + 1);
-                            } else {
-                              setRowZones(({ [r.key]: _, ...rest }) => (zone ? { ...rest, [r.key]: zone } : rest));
-                            }
-                            setEditing(null);
-                          }}
-                          onBlur={() => setEditing(null)}
-                        >
-                          <option value="">{r.open_location ? "Automatic" : "No zone"}</option>
-                          {zoneCodes().map((z) => <option key={z} value={z}>{z}</option>)}
-                        </select>
-                      ) : (
-                        <button
-                          className={r.zone === UNKNOWN ? "zone unknown" : "zone"}
-                          title={r.open_location ? `Change zone for ${r.open_location}` : "Set a zone for this vessel"}
-                          disabled={!zonesReady}
-                          onClick={() => setEditing(r.key)}
-                        >
-                          {r.zone === UNKNOWN ? "Set zone" : r.zone || "…"}
-                        </button>
-                      )}
-                    </td>
-                    <td className="nowrap">{r.open_date ?? "–"}</td>
-                    <td className="muted nowrap">{fmtReceived(r.received)}</td>
-                    <td className="muted clip">{r.from}</td>
-                    <td className="clip"><a href={r.webLink} target="_blank" rel="noreferrer">{r.subject || "(no subject)"}</a></td>
-                  </tr>
   );
 
   if (folderErr) return <p className="center">Couldn't read your mail folders: {folderErr}</p>;
 
   const folderName = folders?.find((f) => f.id === folderId)?.name ?? "this folder";
   const expired = status?.plan === "expired";
+  const zoneProps: ZoneProps = { zonesReady, zoneVersion, onPortZone: () => setZoneVersion((v) => v + 1), rowZones, setRowZones, fresh, accountId };
 
   return (
     <main className="work">
@@ -476,7 +343,7 @@ function Workspace({ accountId }: { accountId: string }) {
           <button onClick={() => (stop.current = true)}>Stop</button>
         ) : (
           <button className="primary" onClick={scan} disabled={!folderId || !from || !to || !store || expired}>
-            Extract positions
+            Extract from emails
           </button>
         )}
         <button
@@ -492,9 +359,8 @@ function Workspace({ accountId }: { accountId: string }) {
 
       {listening && (
         <p className="listening muted small" aria-live="polite">
-          Checking {folderName} every minute. Keep this tab open; it can sit in the background.
+          Checking {folderName} every minute.
           {listenInfo.checked && <> Last checked {listenInfo.checked.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.</>}
-          {listenInfo.found > 0 && <> {listenInfo.found.toLocaleString()} new {listenInfo.found === 1 ? "position" : "positions"} so far.</>}
           {listenInfo.error && <span className="error"> Last check had a problem: {listenInfo.error}</span>}
         </p>
       )}
@@ -511,68 +377,40 @@ function Workspace({ accountId }: { accountId: string }) {
       )}
       {limitHit === "daily_cap" && status && (
         <p className="notice">
-          You've reached today's limit of {status.daily_cap.toLocaleString()} position emails. Results so far are shown below.
+          You've reached today's limit of {status.daily_cap.toLocaleString()} emails. Results so far are shown below.
           Your limit will reset at midnight UTC.
         </p>
       )}
 
       {progress && <ScanStatus p={progress} running={running} />}
 
-      {progress && !running && rows.length === 0 && progress.checked > 0 && (
+      {progress && !running && counts.vessels + counts.cargoes === 0 && progress.checked > 0 && (
         <section className="empty">
           <Wake />
-          <p>No open positions found in {progress.relevant ? `${progress.relevant} position emails` : `${progress.checked} emails`}.</p>
+          <p>No positions or cargo orders found in {progress.relevant ? `${progress.relevant} emails` : `${progress.checked} emails`}.</p>
           <p className="muted small">Try a wider date range or another folder.</p>
         </section>
       )}
 
-      {rows.length > 0 && (
+      {counts.vessels + counts.cargoes > 0 && (
         <section className="results">
-          <div className="results-bar">
-            <input
-              className="filter" placeholder="Search for a vessel, port, sender…" value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            />
-            <span className="muted small">
-              {shown.length === views.length ? `${views.length} vessels` : `${shown.length} of ${views.length}`}
-            </span>
-            <button onClick={() => downloadXlsx(shown, `Mail AI positions ${day(new Date())}.xlsx`)} disabled={!shown.length}>
-              Export to Excel
-            </button>
+          <div className="tabs" role="tablist">
+            {(["vessels", "cargoes"] as const).map((t) => (
+              <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "tab on" : "tab"} onClick={() => setTab(t)}>
+                {t === "vessels" ? "Vessels" : "Cargoes"} <span>{counts[t].toLocaleString()}</span>
+              </button>
+            ))}
           </div>
-          {zonesReady && zoneCounts.length > 1 && (
-            <div className="chips" role="group" aria-label="Filter by zone">
-              {zoneCounts.map(([z, n]) => (
-                <button
-                  key={z} className={zoneFilter.has(z) ? "chip on" : "chip"} aria-pressed={zoneFilter.has(z)}
-                  onClick={() => toggleZone(z)}
-                >
-                  {z === UNKNOWN ? "No zone" : z} <span>{n}</span>
-                </button>
-              ))}
-              {zoneFilter.size > 0 && <button className="link" onClick={() => setZoneFilter(new Set())}>Clear</button>}
-            </div>
-          )}
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  {th("Vessel", "name")}{th("DWT", "dwt_k", true)}{th("Built", "built", true)}{th("Open", "open_location")}
-                  {th("Zone", "zone")}{th("Date", "dateKey")}{th("Received", "received")}{th("From", "from")}<th>Email</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((r) => [row(r, false), ...(open.has(r.key) ? r.earlier.map((e) => row(e, true)) : [])])}
-              </tbody>
-            </table>
-          </div>
+          {tab === "vessels" ? <VesselTable emails={emails} day={day(new Date())} {...zoneProps} /> : <CargoTable emails={emails} day={day(new Date())} {...zoneProps} />}
           <p className="db-line muted small">
             Saved in this browser for
-            <select value={keep} onChange={(e) => changeKeep(Number(e.target.value))} aria-label="Keep positions for">
+            <select value={keep} onChange={(e) => changeKeep(Number(e.target.value))} aria-label="Keep saved rows for">
               {KEEP_OPTIONS.map((d) => <option key={d} value={d}>{d} days</option>)}
             </select>
-            . Emails already read are never extracted again.
-            <button className="link" onClick={clearAll}>Clear saved positions</button>
+            .
+            <button className={clearArmed ? "link danger" : "link"} onClick={clearAll} onBlur={() => setClearArmed(false)}>
+              {clearArmed ? "Click again to delete all" : "Clear saved data"}
+            </button>
           </p>
         </section>
       )}
@@ -580,8 +418,7 @@ function Workspace({ accountId }: { accountId: string }) {
   );
 }
 
-/** Same vessel across emails: ignore case, an MV/MV. prefix and punctuation. */
-const vesselKey = (name: string) => name.toUpperCase().replace(/^M\.?\s?V\.?\s+/, "").replace(/[^A-Z0-9]/g, "");
+const newProgress = (): Progress => ({ checked: 0, known: 0, relevant: 0, done: 0, found: 0, cargoes: 0, failed: [] });
 
 function ScanStatus({ p, running }: { p: Progress; running: boolean }) {
   const pct = p.relevant ? Math.round((100 * p.done) / p.relevant) : running ? 0 : 100;
@@ -592,12 +429,12 @@ function ScanStatus({ p, running }: { p: Progress; running: boolean }) {
       <p>
         {running ? (
           <>
-            <Ping /> Extracting {p.done.toLocaleString()} of {plural(p.relevant, "position email")}
+            <Ping /> Extracting {p.done.toLocaleString()} of {plural(p.relevant, "email")}
             <span className="muted"> · {plural(p.checked, "email")} checked</span>
           </>
         ) : (
           <>
-            {plural(p.found, "new position")} from {plural(p.relevant, "email")}.
+            {plural(p.found, "new position")} and {plural(p.cargoes, "cargo order")} from {plural(p.relevant, "email")}.
             <span className="muted">
               {" "}{plural(p.checked, "email")} checked
               {p.known > 0 && <>; {p.known.toLocaleString()} already saved</>}.

@@ -1,25 +1,24 @@
 import type { Feature, SheetData } from "write-excel-file/browser";
 
-export type ExportRow = {
-  name: string;
-  dwt_k: number | null;
-  built: number | null;
-  open_location: string | null;
-  open_country?: string | null;
-  zone: string;
-  open_date: string | null;
-  received: string;
-  from: string;
-  subject: string;
-  webLink: string;
-};
+type Cell = { value: string | number | Date; type: StringConstructor | NumberConstructor | DateConstructor; format?: string } | null;
+export type Column<T> = { header: string; width: number; cell: (row: T) => Cell };
 
-const HEADERS = ["Vessel", "DWT (K)", "Built", "Open", "Country", "Zone", "Open date", "Received", "From", "Email"];
-const WIDTHS = [26, 9, 7, 22, 9, 10, 14, 17, 30, 60];
+export const text = (v: string | null | undefined): Cell => (v ? { value: v, type: String } : null);
+export const num = (v: number | null | undefined): Cell => (v != null ? { value: v, type: Number } : null);
+export const when = (iso: string): Cell => ({ value: new Date(iso), type: Date, format: "dd mmm yyyy hh:mm" });
+
+/** Received, From and Email: the last three columns of every sheet. */
+export const emailColumns = <T extends { received: string; from: string; subject: string }>(): Column<T>[] => [
+  { header: "Received", width: 17, cell: (r) => when(r.received) },
+  { header: "From", width: 30, cell: (r) => text(r.from) },
+  { header: "Email", width: 60, cell: (r) => text(r.subject || "(no subject)") },
+];
+
+const colName = (n: number) => (n > 26 ? String.fromCharCode(64 + Math.floor((n - 1) / 26)) : "") + String.fromCharCode(65 + ((n - 1) % 26));
 
 // Excel's filter/sort dropdowns on the header row (not built into write-excel-file).
-function autoFilter(lastRow: number): Feature<File | Blob | ArrayBuffer> {
-  const ref = `A1:${String.fromCharCode(64 + HEADERS.length)}${lastRow}`;
+function autoFilter(cols: number, lastRow: number): Feature<File | Blob | ArrayBuffer> {
+  const ref = `A1:${colName(cols)}${lastRow}`;
   return {
     files: {
       transform: {
@@ -32,27 +31,15 @@ function autoFilter(lastRow: number): Feature<File | Blob | ArrayBuffer> {
 }
 
 /** Build and download a formatted .xlsx (frozen header, filters, numbers as numbers, dates as dates). */
-export async function downloadXlsx(rows: ExportRow[], fileName: string) {
+export async function downloadXlsx<T>(rows: T[], columns: Column<T>[], sheet: string, fileName: string) {
   const { default: writeXlsxFile } = await import("write-excel-file/browser"); // loaded only when needed
-  const header = HEADERS.map((h) => ({ value: h, fontWeight: "bold" as const }));
   const data: SheetData = [
-    header,
-    ...rows.map((r) => [
-      { value: r.name, type: String },
-      r.dwt_k != null ? { value: r.dwt_k, type: Number } : null,
-      r.built != null ? { value: r.built, type: Number } : null,
-      r.open_location ? { value: r.open_location, type: String } : null,
-      r.open_country ? { value: r.open_country, type: String } : null,
-      r.zone ? { value: r.zone, type: String } : null,
-      r.open_date ? { value: r.open_date, type: String } : null,
-      { value: new Date(r.received), type: Date, format: "dd mmm yyyy hh:mm" },
-      { value: r.from, type: String },
-      { value: r.subject || "(no subject)", type: String },
-    ]),
+    columns.map((c) => ({ value: c.header, fontWeight: "bold" as const })),
+    ...rows.map((r) => columns.map((c) => c.cell(r))),
   ];
   await writeXlsxFile(
     data,
-    { sheet: "Positions", stickyRowsCount: 1, columns: WIDTHS.map((width) => ({ width })) },
-    { features: [autoFilter(rows.length + 1)] },
+    { sheet, stickyRowsCount: 1, columns: columns.map((c) => ({ width: c.width })) },
+    { features: [autoFilter(columns.length, rows.length + 1)] },
   ).toFile(fileName);
 }
