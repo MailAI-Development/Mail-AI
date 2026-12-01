@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AccountInfo } from "@azure/msal-browser";
-import { initAuth, signIn, signOut } from "./auth";
+import { initAuth, renewSignIn, signIn, signOut, SignInNeeded } from "./auth";
 import { listFolders, listMessages, type Folder, type Message } from "./graph";
 import { extractEmail, looksRelevant, pool } from "./extract";
 import { loadZones } from "./zones";
@@ -13,7 +13,7 @@ import { VesselTable } from "./VesselTable";
 import { CargoTable } from "./CargoTable";
 import type { ZoneProps } from "./table";
 
-type Progress = { checked: number; known: number; relevant: number; done: number; found: number; cargoes: number; failed: { subject: string; error: string }[] };
+type Progress = { checked: number; known: number; relevant: number; done: number; found: number; cargoes: number; failed: { subject: string; error: string }[]; signIn: boolean };
 
 const PARALLEL = 6;
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -92,7 +92,7 @@ function Workspace({ accountId }: { accountId: string }) {
   const [keep, setKeep] = useState(keepDays());
   const [tab, setTab] = useState<"vessels" | "cargoes">("vessels");
   const [listening, setListening] = useState(false);
-  const [listenInfo, setListenInfo] = useState<{ checked: Date | null; found: number; error: string }>({ checked: null, found: 0, error: "" });
+  const [listenInfo, setListenInfo] = useState<{ checked: Date | null; found: number; error: string; signIn: boolean }>({ checked: null, found: 0, error: "", signIn: false });
   const [fresh, setFresh] = useState<Set<string>>(new Set()); // rows that arrived while listening
   const [zonesReady, setZonesReady] = useState(false);
   const [zoneVersion, setZoneVersion] = useState(0); // bumps when the user overrides a port's zone
@@ -188,6 +188,10 @@ function Workspace({ accountId }: { accountId: string }) {
           setFresh((cur) => new Set([...cur, ...vessels.map((_, i) => `${m.id}:${i}`), ...cargoes.map((_, i) => `${m.id}:c${i}`)]));
         }
       } catch (err) {
+        if (err instanceof SignInNeeded) {
+          p.signIn = true;
+          return;
+        }
         if (err instanceof LimitError) {
           // Trial over or daily cap reached: stop, keep what we have.
           limited = true;
@@ -224,7 +228,8 @@ function Workspace({ accountId }: { accountId: string }) {
         bump();
       }
     } catch (e) {
-      p.failed.push({ subject: "Reading mailbox", error: String((e as Error).message || e) });
+      if (e instanceof SignInNeeded) p.signIn = true;
+      else p.failed.push({ subject: "Reading mailbox", error: String((e as Error).message || e) });
     } finally {
       clearInterval(timer);
       bump();
@@ -248,9 +253,11 @@ function Workspace({ accountId }: { accountId: string }) {
     let release: () => void = () => {};
     navigator.locks?.request("mailai-listen", () => new Promise<void>((r) => (release = r))).catch(() => {});
 
+    let lastStart = 0;
     async function check() {
       if (cancelled || busy.current) return;
       busy.current = true;
+      lastStart = Date.now();
       stop.current = false;
       const started = new Date();
       const p = newProgress();
@@ -263,20 +270,26 @@ function Workspace({ accountId }: { accountId: string }) {
           }
         }
         since = new Date(started.getTime() - 5 * 60e3); // overlap a little; already-seen emails are skipped for free
-        setListenInfo((i) => ({ checked: started, found: i.found + p.found + p.cargoes, error: p.failed[0]?.error ?? "" }));
+        setListenInfo((i) => ({ checked: started, found: i.found + p.found + p.cargoes, error: p.failed[0]?.error ?? "", signIn: p.signIn }));
         if (p.found || p.cargoes) fetchStatus().then(setStatus).catch(() => {});
       } catch (e) {
-        setListenInfo((i) => ({ ...i, checked: started, error: String((e as Error).message || e) }));
+        const signIn = e instanceof SignInNeeded;
+        setListenInfo((i) => ({ ...i, checked: started, error: signIn ? "" : String((e as Error).message || e), signIn }));
       } finally {
         busy.current = false;
       }
     }
+
+    // Coming back to the tab: check now rather than at the next minute (a hidden tab may have missed one).
+    const onVisible = () => document.visibilityState === "visible" && Date.now() - lastStart > 15e3 && check();
+    document.addEventListener("visibilitychange", onVisible);
 
     check();
     const timer = setInterval(check, 60e3);
     return () => {
       cancelled = true;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
       release();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -348,7 +361,7 @@ function Workspace({ accountId }: { accountId: string }) {
         )}
         <button
           className={listening ? "listen on" : "listen"} aria-pressed={listening}
-          onClick={() => (setListening((l) => !l), setListenInfo({ checked: null, found: 0, error: "" }))}
+          onClick={() => (setListening((l) => !l), setListenInfo({ checked: null, found: 0, error: "", signIn: false }))}
           disabled={!folderId || !store || expired}
           title="Check for new emails every minute while this tab is open"
         >
@@ -361,7 +374,12 @@ function Workspace({ accountId }: { accountId: string }) {
         <p className="listening muted small" aria-live="polite">
           Checking {folderName} every minute.
           {listenInfo.checked && <> Last checked {listenInfo.checked.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.</>}
-          {listenInfo.error && <span className="error"> Last check had a problem: {listenInfo.error}</span>}
+          {listenInfo.signIn ? (
+            <>
+              <span className="error"> Your Microsoft sign-in needs renewing.</span>{" "}
+              <button className="link" onClick={() => renewSignIn()}>Sign in again</button>
+            </>
+          ) : listenInfo.error && <span className="error"> Last check had a problem: {listenInfo.error}</span>}
         </p>
       )}
 
@@ -420,7 +438,7 @@ function Workspace({ accountId }: { accountId: string }) {
   );
 }
 
-const newProgress = (): Progress => ({ checked: 0, known: 0, relevant: 0, done: 0, found: 0, cargoes: 0, failed: [] });
+const newProgress = (): Progress => ({ checked: 0, known: 0, relevant: 0, done: 0, found: 0, cargoes: 0, failed: [], signIn: false });
 
 function ScanStatus({ p, running }: { p: Progress; running: boolean }) {
   const pct = p.relevant ? Math.round((100 * p.done) / p.relevant) : running ? 0 : 100;
@@ -444,6 +462,12 @@ function ScanStatus({ p, running }: { p: Progress; running: boolean }) {
           </>
         )}
         {p.failed.length > 0 && <span className="error"> {plural(p.failed.length, "email")} couldn't be read.</span>}
+        {p.signIn && (
+          <>
+            <span className="error"> Your Microsoft sign-in needs renewing.</span>{" "}
+            <button className="link" onClick={() => renewSignIn()}>Sign in again</button>
+          </>
+        )}
       </p>
       {p.failed.length > 0 && (
         <details>
