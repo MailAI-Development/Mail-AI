@@ -11,7 +11,8 @@
  *
  * Secrets: OPENAI_API_KEY; MAILAI_APP_SECRET (X-App-Token for eval scripts); KOFI_VERIFICATION_TOKEN;
  *          STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PORTAL_CONFIG, STRIPE_CHECKOUT_ALLOW.
- * Vars (wrangler.toml): OPENAI_MODEL_V2 (default gpt-5.4-mini), MAX_INPUT_CHARS, MS_CLIENT_ID.
+ * Vars (wrangler.toml): OPENAI_MODEL_V2 (default gpt-5.4-mini), OPENAI_REASONING_V2 (optional reasoning effort,
+ * e.g. "low"; the model's default when unset), MAX_INPUT_CHARS, MS_CLIENT_ID.
  * D1 binding DB (migrations/): users (incl. Stripe plan), subscriptions (Ko-fi), usage, grants.
  */
 
@@ -193,6 +194,7 @@ ${trimBody(body.body)}`;
           { role: "user", content: text },
         ],
         response_format: RESPONSE_FORMAT,
+        ...(env.OPENAI_REASONING_V2 ? { reasoning_effort: env.OPENAI_REASONING_V2 } : {}),
       }),
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });

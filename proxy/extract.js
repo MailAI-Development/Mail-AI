@@ -50,7 +50,7 @@ Rules:
 - duration: time charters only: "50-55 DAYS", "5-8 MONTHS UP TO 2 YEARS", "11-13 MONTHS". null otherwise.
 - rates: voyage load/discharge rates, compact: "10,000 FHEX EIU / 15,000 C", "SCALE / 4,000 SSHEX". Terse forms are rates too, never vessel: "10X/8X", "8SC / 4SX", "25SC/20SC", "8X SATPMSHEX / 5K FRIPMSHX", "5000/4000X BE". null if none.
 - commission: total commission, compact: "3.75% ADCOM", "2.5% TTL", "3.75% + 1.25%". null if none.
-- notes: other conditions that matter for choosing a ship, a few words: draft, beam or LOA limits, routing, freight idea. null if none.
+- notes: other conditions that matter for choosing a ship, a few words: draft, beam or LOA limits, routing, freight idea. null if none. Never put the quantity in notes: a stated tonnage always goes in qty_min_k / qty_max_k, even in a part-cargo or multi-grade order (use the total).
 - Never guess. Use null when a value is not in the email.`;
 
 const nullable = (t) => ({ type: [t, "null"] });
@@ -190,6 +190,11 @@ function cleanLaycan(s) {
   return cleanDate(s);
 }
 
+// A tonnage the model left in notes ("PART CARGO 12,000 MT", "ABT 25K MTS"): never DWT, which is a ship size.
+const TONS = String.raw`(\d{1,3}(?:[.,]\d{3})+|\d+(?:\.\d+)?\s*K)`;
+const QTY_IN_NOTES = new RegExp(String.raw`\b${TONS}(?:\s*[-/]\s*${TONS})?\s*(?:MTS?|M/T|TONS?|TONNES?)\b`);
+const tonnes = (s) => (/K$/.test(s.trim()) ? parseFloat(s) * 1000 : Number(s.replace(/[.,]/g, "")));
+
 /** Normalise cargo orders and drop exact repeats within one email. */
 export function cleanCargoes(cargoes) {
   const out = [];
@@ -213,6 +218,10 @@ export function cleanCargoes(cargoes) {
       commission: upper(raw.commission),
       notes: upper(raw.notes),
     };
+    if (c.kind === "voyage" && c.qty_max_k == null && c.qty_min_k == null && c.notes) {
+      const m = c.notes.match(QTY_IN_NOTES);
+      if (m) [c.qty_min_k, c.qty_max_k] = [kt(tonnes(m[1])), m[2] ? kt(tonnes(m[2])) : null];
+    }
     c.qty_min_k ??= c.qty_max_k;
     c.qty_max_k ??= c.qty_min_k;
     if (c.qty_min_k > c.qty_max_k) [c.qty_min_k, c.qty_max_k] = [c.qty_max_k, c.qty_min_k];

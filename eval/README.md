@@ -50,3 +50,18 @@ quantity and laycan are right too.
 
 Nov 2026, gpt-5.4-mini: 48–49/50 fully correct, ~1 s per email. Adding cargo to the prompt left the vessel eval at
 45/45. Always run both evals after changing `proxy/extract.js`.
+
+## Model comparison (Dec 2026, vessels + cargoes prompt, ~3,000 input tokens an email)
+
+Two runs each through the Worker. Cost measured from the API's token counts.
+
+| Model | Vessels | Cargoes | Typical time / email | Cost / email |
+|---|---|---|---|---|
+| gpt-5.4-mini | 45/45 | 48–50/50 | ~1 s | $0.0034 |
+| gpt-6-luna (default reasoning) | 44/45 | 50/50 | 3–4.5 s | $0.0006 |
+| gpt-6-luna, `reasoning_effort: low` | 42–43/45 | 50/50 | ~5 s | $0.0006 |
+| **gpt-6-luna, `reasoning_effort: none`** (live since 5 Dec 2026) | **45/45** | **50/50** | ~2 s | **$0.00044** |
+
+Set with `OPENAI_MODEL_V2` and `OPENAI_REASONING_V2` in `proxy/wrangler.toml`. Luna accepts none, low, medium,
+high and xhigh (not "minimal"). Luna's one vessel "miss" at default reasoning was writing the real port HALDIA
+where the email (and answer key) say HADIA.
