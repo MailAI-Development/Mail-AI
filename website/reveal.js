@@ -6,7 +6,7 @@
   var root = document.documentElement;
   if (!root.classList.contains('reveal')) return;
 
-  var SELECTOR = '.hero h1, .hero .lede, .hero .ctas, .hero .facts, .preview, .section-head, .steps li, ' +
+  var SELECTOR = '.hero h1, .hero .lede, .hero .ctas, .hero .facts, .preview, .section-head, .demo-video, .steps li, ' +
                  '.split .title, .points li, .billing, .plan, .pricing-note, .faq details, .cta-band, .doc > *';
   var STAGGER = 90;   // ms between items in the same group
   var MAX_DELAY = 450;
