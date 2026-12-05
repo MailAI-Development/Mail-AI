@@ -1,9 +1,12 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import type { Cargo } from "./extract";
 import type { StoredEmail } from "./store";
 import { openDateKey } from "./dates";
 import { downloadXlsx, emailColumns, num, text, type Column } from "./xlsx";
-import { collapse, emailCells, firstPlace, groupSightings, PinButton, Sightings, useTable, ZoneCell, zoneOf, type BaseRow, type ZoneProps } from "./table";
+import {
+  collapse, emailCell, firstPlace, fromCell, groupSightings, PinButton, receivedCell, Sightings, useColumnOrder, useTable, ZoneCell, zoneOf,
+  type BaseRow, type Col, type ZoneProps,
+} from "./table";
 
 type Row = Cargo & BaseRow & { dischargeZone: string; laycanKey: number | null; terms: string | null };
 type View = Row & { earlier: Row[] };
@@ -75,6 +78,25 @@ export function CargoTable({ emails, day, ...z }: { emails: StoredEmail[]; day: 
     />
   );
 
+  // Every column after the cargo can be dragged into a different order.
+  const plain = (id: string, label: string) => (d: object) => <th key={id} {...d}>{label}</th>;
+  const cols: Col<Row>[] = [
+    { id: "qty", head: (d) => t.th("Qty", "qty_max_k", true, d), cell: (r) => <td className="num nowrap" title={r.tolerance ?? undefined}>{fmtQty(r) ?? "–"}</td> },
+    { id: "load", head: (d) => t.th("Load / delivery", "load_location", false, d), cell: (r) => <td className="place">{r.load_location ?? "–"}</td> },
+    { id: "loadZone", head: (d) => t.th("Zone", "zone", false, d), cell: (r) => <td>{zone(r, "load")}</td> },
+    { id: "discharge", head: (d) => t.th("Discharge / redelivery", "discharge_location", false, d), cell: (r) => <td className="place">{r.discharge_location ?? "–"}</td> },
+    { id: "dischargeZone", head: (d) => t.th("Zone", "dischargeZone", false, d), cell: (r) => <td>{zone(r, "discharge")}</td> },
+    { id: "laycan", head: (d) => t.th("Laycan", "laycanKey", false, d), cell: (r) => <td className="nowrap">{r.laycan ?? "–"}</td> },
+    { id: "account", head: (d) => t.th("Account", "account", false, d), cell: (r) => <td className="clip narrow">{r.account ?? "–"}</td> },
+    { id: "vessel", head: plain("vessel", "Ship wanted"), cell: (r) => <td className="clip" title={r.vessel ?? undefined}>{r.vessel ?? "–"}</td> },
+    { id: "terms", head: plain("terms", "Rates / duration"), cell: (r) => <td className="clip narrow" title={r.terms ?? undefined}>{r.terms ?? "–"}</td> },
+    { id: "comm", head: plain("comm", "Comm"), cell: (r) => <td className="nowrap muted">{r.commission ?? "–"}</td> },
+    { id: "received", head: (d) => t.th("Received", "received", false, d), cell: receivedCell },
+    { id: "from", head: (d) => t.th("From", "from", false, d), cell: fromCell },
+    { id: "email", head: plain("email", "Email"), cell: emailCell },
+  ];
+  const c = useColumnOrder("mailai.columns.cargoes", cols);
+
   const row = (r: Row, sub: View | null) => (
     <tr key={r.key} {...t.rowProps(r, [!!sub && "sighting", z.fresh.has(r.key) && "fresh", !sub && t.isPinned(r as View) && "pinned"])}>
       <td className={sub ? "muted" : "strong"} title={r.notes ?? undefined}>
@@ -84,17 +106,7 @@ export function CargoTable({ emails, day, ...z }: { emails: StoredEmail[]; day: 
           {!sub && <Sightings count={(r as View).earlier.length + 1} open={t.open.has(r.key)} onToggle={() => t.toggleOpen(r.key)} />}
         </span>
       </td>
-      <td className="num nowrap" title={r.tolerance ?? undefined}>{fmtQty(r) ?? "–"}</td>
-      <td className="place">{r.load_location ?? "–"}</td>
-      <td>{zone(r, "load")}</td>
-      <td className="place">{r.discharge_location ?? "–"}</td>
-      <td>{zone(r, "discharge")}</td>
-      <td className="nowrap">{r.laycan ?? "–"}</td>
-      <td className="clip narrow">{r.account ?? "–"}</td>
-      <td className="clip" title={r.vessel ?? undefined}>{r.vessel ?? "–"}</td>
-      <td className="clip narrow" title={r.terms ?? undefined}>{r.terms ?? "–"}</td>
-      <td className="nowrap muted">{r.commission ?? "–"}</td>
-      {emailCells(r)}
+      {c.ordered.map((col) => <Fragment key={col.id}>{col.cell(r, !!sub)}</Fragment>)}
     </tr>
   );
 
@@ -105,6 +117,7 @@ export function CargoTable({ emails, day, ...z }: { emails: StoredEmail[]; day: 
       <div className="results-bar">
         <input className="filter" placeholder="Search for a cargo, port, charterer…" value={t.filter} onChange={(e) => t.setFilter(e.target.value)} />
         <span className="muted small">{t.shown.length === views.length ? `${views.length} orders` : `${t.shown.length} of ${views.length}`}</span>
+        {c.custom && <button className="link small" onClick={c.reset}>Reset columns</button>}
         <button onClick={() => downloadXlsx(t.shown, COLUMNS, "Cargoes", `Mail AI cargoes ${day}.xlsx`)} disabled={!t.shown.length}>
           Export to Excel
         </button>
@@ -114,10 +127,8 @@ export function CargoTable({ emails, day, ...z }: { emails: StoredEmail[]; day: 
         <table className="cargo">
           <thead>
             <tr>
-              {t.th("Cargo", "cargo")}{t.th("Qty", "qty_max_k", true)}{t.th("Load / delivery", "load_location")}{t.th("Zone", "zone")}
-              {t.th("Discharge / redelivery", "discharge_location")}{t.th("Zone", "dischargeZone")}{t.th("Laycan", "laycanKey")}
-              {t.th("Account", "account")}<th>Ship wanted</th><th>Rates / duration</th><th>Comm</th>
-              {t.th("Received", "received")}{t.th("From", "from")}<th>Email</th>
+              {t.th("Cargo", "cargo")}
+              {c.ordered.map((col) => col.head(c.dragProps(col.id)))}
             </tr>
           </thead>
           <tbody>{t.shown.map((r) => [row(r, null), ...(t.open.has(r.key) ? r.earlier.map((e) => row(e, r)) : [])])}</tbody>

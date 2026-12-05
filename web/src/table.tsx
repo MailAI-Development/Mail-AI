@@ -1,5 +1,5 @@
 /** Pieces shared by the Vessels and Cargoes tables: search, sort, zone chips, zone cells and sightings. */
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { setOverride, UNKNOWN, zoneCodes, zoneFor } from "./zones";
 
 /** What every row has, whichever table it's in. */
@@ -98,8 +98,8 @@ export function useTable<T extends BaseRow>(rows: T[], searchable: (r: T) => unk
       return next;
     });
 
-  const th = (label: string, col: keyof T & string, num = false) => (
-    <th key={col} className={num ? "num" : undefined} aria-sort={sort.col === col ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
+  const th = (label: string, col: keyof T & string, num = false, extra: object = {}) => (
+    <th key={col} {...extra} className={num ? "num" : undefined} aria-sort={sort.col === col ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
       <button
         className="sort"
         onClick={() => setSort((s) => ({ col, dir: s.col === col ? (s.dir === 1 ? -1 : 1) : col === "received" ? -1 : 1 }))}
@@ -197,14 +197,73 @@ export function ZoneCell(props: {
   );
 }
 
-/** Received, From and Email: the last three columns of both tables. */
-export const emailCells = (r: BaseRow): ReactNode => (
-  <>
-    <td className="muted nowrap">{fmtReceived(r.received)}</td>
-    <td className="muted clip">{r.from}</td>
-    <td className="clip"><a href={r.webLink} target="_blank" rel="noreferrer">{r.subject || "(no subject)"}</a></td>
-  </>
+/** Received, From and Email: columns both tables have. */
+export const receivedCell = (r: BaseRow) => <td className="muted nowrap">{fmtReceived(r.received)}</td>;
+export const fromCell = (r: BaseRow) => <td className="muted clip">{r.from}</td>;
+export const emailCell = (r: BaseRow) => (
+  <td className="clip"><a href={r.webLink} target="_blank" rel="noreferrer">{r.subject || "(no subject)"}</a></td>
 );
+
+/** A movable column: its header (given the drag props to spread on its <th>) and its cell for a row. */
+export type Col<R> = { id: string; head: (drag: object) => ReactNode; cell: (r: R, sub: boolean) => ReactNode };
+
+/**
+ * Column order the person chose by dragging headers, saved in this browser under `storageKey`.
+ * Columns added in a later version (not in the saved order) go at the end.
+ */
+export function useColumnOrder<R>(storageKey: string, cols: Col<R>[]) {
+  const ids = cols.map((c) => c.id);
+  const [saved, setSaved] = useState<string[] | null>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(storageKey) || "null");
+    } catch {
+      return null;
+    }
+  });
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+
+  const order = saved ? [...saved.filter((id) => ids.includes(id)), ...ids.filter((id) => !saved.includes(id))] : ids;
+  const ordered = order.map((id) => cols.find((c) => c.id === id)!);
+
+  const move = (from: string, to: string) => {
+    const next = order.filter((id) => id !== from);
+    next.splice(order.indexOf(to), 0, from); // dragged right: lands after the target; left: before it
+    setSaved(next);
+    localStorage.setItem(storageKey, JSON.stringify(next));
+  };
+  const reset = () => {
+    setSaved(null);
+    localStorage.removeItem(storageKey);
+  };
+  const end = () => (setDragging(null), setOver(null));
+
+  const dragProps = (id: string) => ({
+    draggable: true,
+    title: "Drag to move this column",
+    "data-dragging": dragging === id || undefined,
+    "data-drop": over === id && dragging ? (order.indexOf(dragging) < order.indexOf(id) ? "after" : "before") : undefined,
+    onDragStart: (e: DragEvent) => {
+      setDragging(id);
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", id); // Firefox won't start a drag without data
+    },
+    onDragOver: (e: DragEvent) => {
+      if (!dragging || dragging === id) return;
+      e.preventDefault();
+      setOver(id);
+    },
+    onDragLeave: () => setOver((o) => (o === id ? null : o)),
+    onDrop: (e: DragEvent) => {
+      e.preventDefault();
+      if (dragging && dragging !== id) move(dragging, id);
+      end();
+    },
+    onDragEnd: end,
+  });
+
+  return { ordered, dragProps, reset, custom: order.join() !== ids.join() };
+}
 
 /** What both tables need from the workspace for zones. */
 export type ZoneProps = {

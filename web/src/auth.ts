@@ -1,4 +1,4 @@
-import { InteractionRequiredAuthError, PublicClientApplication, type AccountInfo } from "@azure/msal-browser";
+import { AuthError, InteractionRequiredAuthError, PublicClientApplication, type AccountInfo } from "@azure/msal-browser";
 
 // Entra app registration "Mail AI". A public identifier, not a secret.
 export const CLIENT_ID = "aff69668-2d41-411e-aa31-b677720065b3";
@@ -17,7 +17,17 @@ export const msal = new PublicClientApplication({
   },
   // Tokens stay in this browser only; localStorage keeps people signed in across tabs.
   cache: { cacheLocation: "localStorage" },
+  // Quiet renewal loads Microsoft's sign-in page in a hidden frame once the 24-hour refresh token runs out.
+  // Background tabs are slowed down, so allow 30 s rather than MSAL's 10 s.
+  system: { iframeBridgeTimeout: 30_000 },
 });
+
+/** Microsoft sign-in couldn't be renewed quietly: the person needs to sign in again (see renewSignIn). */
+export class SignInNeeded extends Error {
+  constructor() {
+    super("Your Microsoft sign-in needs renewing.");
+  }
+}
 
 /** Initialise MSAL, finish a sign-in redirect if one is in progress, return the signed-in account. */
 export async function initAuth(): Promise<AccountInfo | null> {
@@ -42,10 +52,18 @@ async function silent(scopes: string[], forceRefresh = false) {
   try {
     return await msal.acquireTokenSilent({ scopes, account, forceRefresh });
   } catch (e) {
-    // Session expired or consent needed: send the user back through Microsoft sign-in.
-    if (e instanceof InteractionRequiredAuthError) await msal.acquireTokenRedirect({ scopes, account });
+    const interaction = e instanceof InteractionRequiredAuthError;
+    // Session expired or consent needed while the person is looking: send them through Microsoft sign-in.
+    if (interaction && document.visibilityState === "visible") await msal.acquireTokenRedirect({ scopes, account });
+    // In a background tab (listening), or when quiet renewal timed out, ask rather than navigate away.
+    if (interaction || (e instanceof AuthError && e.errorCode === "timed_out")) throw new SignInNeeded();
     throw e;
   }
+}
+
+/** "Sign in again": renew the Microsoft session through the sign-in page; the app reloads afterwards. */
+export function renewSignIn() {
+  return msal.acquireTokenRedirect({ scopes: GRAPH_SCOPES, account: msal.getActiveAccount() ?? undefined });
 }
 
 /** Access token for Microsoft Graph (reading mail). */

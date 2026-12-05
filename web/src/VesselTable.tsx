@@ -1,9 +1,12 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import type { Vessel } from "./extract";
 import type { StoredEmail } from "./store";
 import { openDateKey } from "./dates";
 import { downloadXlsx, emailColumns, num, text, type Column } from "./xlsx";
-import { collapse, emailCells, groupSightings, PinButton, Sightings, useTable, ZoneCell, zoneOf, type BaseRow, type ZoneProps } from "./table";
+import {
+  collapse, emailCell, fromCell, groupSightings, PinButton, receivedCell, Sightings, useColumnOrder, useTable, ZoneCell, zoneOf,
+  type BaseRow, type Col, type ZoneProps,
+} from "./table";
 
 type Row = Vessel & BaseRow & { dateKey: number | null };
 type View = Row & { earlier: Row[] };
@@ -53,6 +56,32 @@ export function VesselTable({ emails, day, ...z }: { emails: StoredEmail[]; day:
     { storageKey: `mailai.pins.vessels.${z.accountId}`, keyOf: vesselKey },
   );
 
+  // Every column after the vessel name can be dragged into a different order.
+  const cols: Col<Row>[] = [
+    { id: "dwt", head: (d) => t.th("DWT", "dwt_k", true, d), cell: (r) => <td className="num">{r.dwt_k != null ? `${r.dwt_k}K` : "–"}</td> },
+    { id: "built", head: (d) => t.th("Built", "built", true, d), cell: (r) => <td className="num">{r.built ?? "–"}</td> },
+    {
+      id: "open", head: (d) => t.th("Open", "open_location", false, d),
+      cell: (r) => (
+        <td>
+          {r.open_location ?? "–"}
+          {r.open_country && <span className="cc" title="Country">{r.open_country}</span>}
+        </td>
+      ),
+    },
+    {
+      id: "zone", head: (d) => t.th("Zone", "zone", false, d),
+      cell: (r) => (
+        <td><ZoneCell zone={r.zone} place={r.open_location} slot={`${r.key}:open`} editing={editing} setEditing={setEditing} {...z} /></td>
+      ),
+    },
+    { id: "date", head: (d) => t.th("Date", "dateKey", false, d), cell: (r) => <td className="nowrap">{r.open_date ?? "–"}</td> },
+    { id: "received", head: (d) => t.th("Received", "received", false, d), cell: receivedCell },
+    { id: "from", head: (d) => t.th("From", "from", false, d), cell: fromCell },
+    { id: "email", head: (d) => <th key="email" {...d}>Email</th>, cell: emailCell },
+  ];
+  const c = useColumnOrder("mailai.columns.vessels", cols);
+
   const row = (r: Row, sub: View | null) => (
     <tr key={r.key} {...t.rowProps(r, [!!sub && "sighting", z.fresh.has(r.key) && "fresh", !sub && t.isPinned(r as View) && "pinned"])}>
       <td className={sub ? "muted" : "strong"}>
@@ -62,17 +91,7 @@ export function VesselTable({ emails, day, ...z }: { emails: StoredEmail[]; day:
           {!sub && <Sightings count={(r as View).earlier.length + 1} open={t.open.has(r.key)} onToggle={() => t.toggleOpen(r.key)} />}
         </span>
       </td>
-      <td className="num">{r.dwt_k != null ? `${r.dwt_k}K` : "–"}</td>
-      <td className="num">{r.built ?? "–"}</td>
-      <td>
-        {r.open_location ?? "–"}
-        {r.open_country && <span className="cc" title="Country">{r.open_country}</span>}
-      </td>
-      <td>
-        <ZoneCell zone={r.zone} place={r.open_location} slot={`${r.key}:open`} editing={editing} setEditing={setEditing} {...z} />
-      </td>
-      <td className="nowrap">{r.open_date ?? "–"}</td>
-      {emailCells(r)}
+      {c.ordered.map((col) => <Fragment key={col.id}>{col.cell(r, !!sub)}</Fragment>)}
     </tr>
   );
 
@@ -83,6 +102,7 @@ export function VesselTable({ emails, day, ...z }: { emails: StoredEmail[]; day:
       <div className="results-bar">
         <input className="filter" placeholder="Search for a vessel, port, sender…" value={t.filter} onChange={(e) => t.setFilter(e.target.value)} />
         <span className="muted small">{t.shown.length === views.length ? `${views.length} vessels` : `${t.shown.length} of ${views.length}`}</span>
+        {c.custom && <button className="link small" onClick={c.reset}>Reset columns</button>}
         <button onClick={() => downloadXlsx(t.shown, COLUMNS, "Positions", `Mail AI positions ${day}.xlsx`)} disabled={!t.shown.length}>
           Export to Excel
         </button>
@@ -92,8 +112,8 @@ export function VesselTable({ emails, day, ...z }: { emails: StoredEmail[]; day:
         <table>
           <thead>
             <tr>
-              {t.th("Vessel", "name")}{t.th("DWT", "dwt_k", true)}{t.th("Built", "built", true)}{t.th("Open", "open_location")}
-              {t.th("Zone", "zone")}{t.th("Date", "dateKey")}{t.th("Received", "received")}{t.th("From", "from")}<th>Email</th>
+              {t.th("Vessel", "name")}
+              {c.ordered.map((col) => col.head(c.dragProps(col.id)))}
             </tr>
           </thead>
           <tbody>{t.shown.map((r) => [row(r, null), ...(t.open.has(r.key) ? r.earlier.map((e) => row(e, r)) : [])])}</tbody>
