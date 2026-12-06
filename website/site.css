@@ -125,6 +125,10 @@ section.block { padding: var(--space-12) 0; }
 .quote img { height: 56px; width: auto; opacity: 0.9; }
 [data-theme="dark"] .quote img { filter: invert(1) hue-rotate(180deg); }
 
+.contact { display: grid; grid-template-columns: 1fr auto; gap: var(--space-8); align-items: center; padding: var(--space-8); background: var(--chart-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.contact p { margin-top: var(--space-3); color: var(--hull-muted); max-width: 560px; }
+.contact-address { display: inline-block; margin-top: var(--space-4); font: var(--text-subheading); }
+
 .features { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .feature { padding: var(--space-6); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .feature h3 { font: var(--text-subheading); margin-bottom: var(--space-2); }
@@ -192,7 +196,7 @@ section.block { padding: var(--space-12) 0; }
   .display { font-size: 40px; line-height: 44px; }
   .hero { padding-top: 56px; }
   .steps, .features, .plans { grid-template-columns: 1fr; }
-  .quote { grid-template-columns: 1fr; }
+  .quote, .contact { grid-template-columns: 1fr; }
   .site-footer .copy { margin-left: 0; }
 }
 @media (max-width: 520px) {
@@ -215,14 +219,14 @@ code { font: inherit; font-weight: 500; }
 
 /* Fade-and-rise reveal, once (reveal.js). Only when html.reveal is set, i.e. motion allowed and script expected. */
 html.reveal :is(.hero h1, .hero .lede, .hero .ctas, .hero .facts, .preview, .section-head, .demo-video, .steps li,
-  .split .title, .points li, .billing, .plan, .pricing-note, .faq details, .cta-band, .doc > *) {
+  .split .title, .points li, .billing, .plan, .pricing-note, .faq details, .contact, .cta-band, .doc > *) {
   opacity: 0;
   transform: translateY(14px);
   transition: opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
   transition-delay: var(--reveal-delay, 0ms);
 }
 html.reveal :is(.hero h1, .hero .lede, .hero .ctas, .hero .facts, .preview, .section-head, .demo-video, .steps li,
-  .split .title, .points li, .billing, .plan, .pricing-note, .faq details, .cta-band, .doc > *).in {
+  .split .title, .points li, .billing, .plan, .pricing-note, .faq details, .contact, .cta-band, .doc > *).in {
   opacity: 1;
   transform: none;
 }
