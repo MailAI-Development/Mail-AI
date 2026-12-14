@@ -17,6 +17,7 @@
   <script src="theme.js" defer></script>
   <script src="smooth-scroll.js" defer></script>
   <script src="reveal.js" defer></script>
+  <script src="try.js" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -26,8 +27,8 @@
         <img class="for-dark" src="brand/logos/mailai-lockup-reversed.svg" alt="Mail AI" width="98" height="32" />
       </a>
       <nav aria-label="Main">
+        <a href="#try">Try it</a>
         <a href="#demo">Demo</a>
-        <a href="#how">How it works</a>
         <a href="#pricing">Pricing</a>
         <a href="#contact">Contact</a>
       </nav>
@@ -49,7 +50,7 @@
         </p>
         <div class="ctas">
           <a class="btn primary" href="/app/">Start free trial</a>
-          <a class="btn" href="#demo">Watch the demo</a>
+          <a class="btn" href="#try">Try it on an email</a>
         </div>
         <p class="facts">Free for 7 days, no card needed. Works with Microsoft 365 and Outlook.com.</p>
 
@@ -104,13 +105,37 @@
       <div class="wrap">
         <div class="section-head">
           <h2 class="title">See it in action</h2>
-          <p>45 seconds of position lists and cargo orders turned into two tables, using sample emails.</p>
         </div>
         <video class="demo-video" controls preload="none" playsinline width="1920" height="1080"
                poster="media/mail-ai-demo-poster.jpg" aria-label="Mail AI demo video">
           <source src="media/mail-ai-demo.mp4" type="video/mp4" />
           <a href="media/mail-ai-demo.mp4">Download the demo video</a>
         </video>
+      </div>
+    </section>
+
+    <section class="block" id="try">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 class="title">Try it on one of your emails</h2>
+          <p>Paste a position list or a cargo order and see what Mail AI pulls out of it. No sign-in needed.</p>
+        </div>
+        <div class="try">
+          <div class="try-samples">
+            <span>Or load a sample:</span>
+            <button type="button" class="btn small" data-sample="vessels">Position list</button>
+            <button type="button" class="btn small" data-sample="cargoes">Cargo orders</button>
+          </div>
+          <label class="visually-hidden" for="try-text">Email text</label>
+          <textarea id="try-text" rows="10" maxlength="8000" spellcheck="false"
+                    placeholder="Paste one email here, subject line and body."></textarea>
+          <div class="try-actions">
+            <button type="button" class="btn primary" id="try-go">Extract</button>
+            <span class="try-status" id="try-status" role="status" aria-live="polite"></span>
+          </div>
+          <p class="try-note">The text is sent to Mail AI to pull out the vessels and cargoes, and isn't stored. Take out anything confidential first.</p>
+          <div class="try-result" id="try-result" hidden></div>
+        </div>
       </div>
     </section>
 
