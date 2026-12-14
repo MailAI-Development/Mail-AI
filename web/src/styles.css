@@ -201,6 +201,35 @@ button.zone:hover:not(:disabled) { border-color: var(--line-strong); background:
 button.zone.unknown { color: var(--hull-muted); font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 13px; border: 1px dashed var(--line-strong); }
 td select { height: 28px; font: var(--text-small); padding: 0 var(--space-2); margin-left: calc(-1 * (var(--space-2) + 1px)); }
 
+/* ── Drag-in mode (no sign-in) ──────────────────────────────────────── */
+.welcome .try-guest { font-size: 15px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.drop {
+  padding: var(--space-8) var(--space-6); text-align: center;
+  background: var(--chart-raised); border: 2px dashed var(--line-strong); border-radius: var(--radius-md);
+  transition: border-color 0.15s, background 0.15s;
+}
+.drop.over { border-color: var(--signal); background: var(--signal-soft); }
+.drop h1 { font: var(--text-heading); font-size: 24px; }
+.drop > p { margin: var(--space-2) auto 0; max-width: 560px; }
+.drop-actions { margin-top: var(--space-4); display: flex; gap: var(--space-4); align-items: center; justify-content: center; flex-wrap: wrap; }
+.drop .paste { margin: var(--space-4) auto 0; max-width: 640px; text-align: left; }
+.drop .paste summary { cursor: pointer; color: var(--signal-ink); font: var(--text-small); font-weight: 500; text-align: center; }
+.drop .paste textarea {
+  display: block; width: 100%; margin: var(--space-3) 0 var(--space-2); padding: var(--space-3);
+  font: var(--text-body); color: var(--hull); background: var(--chart); resize: vertical;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+}
+.drops ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; font: var(--text-small); }
+.drops li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-4); padding: var(--space-1) 0; border-bottom: 1px solid var(--line); }
+.drops li .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { .drops li { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+.upsell {
+  margin-top: var(--space-8); padding: var(--space-6); display: flex; gap: var(--space-6); align-items: center; justify-content: space-between; flex-wrap: wrap;
+  background: var(--chart-raised); border: 1px solid var(--line); border-radius: var(--radius-md);
+}
+.upsell p { margin: var(--space-1) 0 0; }
+
 /* ── Paywall, plans, checkout ───────────────────────────────────────── */
 .paywall {
   margin-top: var(--space-4); padding: var(--space-6);

@@ -98,7 +98,8 @@
       html = '<p class="empty">No open vessels or cargo orders found in that text. Try pasting a whole position list or cargo order, including the subject line.</p>';
     }
     html += '<div class="try-cta"><p>Want this for every list in your inbox, updated as they arrive?</p>' +
-      '<a class="btn primary" href="/app/">Start free trial</a></div>';
+      '<a class="btn primary" href="/app/">Start free trial</a>' +
+      '<a class="btn" href="/app/?try">Drop in more emails, no sign-in</a></div>';
     result.innerHTML = html;
     result.hidden = false;
   }

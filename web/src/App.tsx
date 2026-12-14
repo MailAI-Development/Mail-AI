@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AccountInfo } from "@azure/msal-browser";
 import { initAuth, renewSignIn, signIn, signOut, SignInNeeded } from "./auth";
 import { listFolders, listMessages, type Folder, type Message } from "./graph";
@@ -9,16 +9,16 @@ import { confirmCheckout, fetchStatus, LimitError, openBillingPortal, PLAN_INFO,
 import { Plans } from "./Plans";
 import { Mark, Ping, ThemeToggle, Wake } from "./Brand";
 import { currentTheme, setTheme } from "./theme";
-import { VesselTable } from "./VesselTable";
-import { CargoTable } from "./CargoTable";
 import type { ZoneProps } from "./table";
+import { ClearButton, Results, useCounts } from "./Results";
+import { Guest } from "./Guest";
 
 type Progress = { checked: number; known: number; relevant: number; done: number; found: number; cargoes: number; failed: { subject: string; error: string }[]; signIn: boolean };
 
 const PARALLEL = 6;
 const day = (d: Date) => d.toISOString().slice(0, 10);
 export default function App() {
-  const [phase, setPhase] = useState<"loading" | "out" | "in" | "error">("loading");
+  const [phase, setPhase] = useState<"loading" | "out" | "guest" | "in" | "error">("loading");
   const [account, setAccount] = useState<AccountInfo | null>(null);
   const [authError, setAuthError] = useState("");
   const [theme, setThemeState] = useState(currentTheme());
@@ -32,7 +32,9 @@ export default function App() {
     initAuth()
       .then((a) => {
         setAccount(a);
-        setPhase(a ? "in" : "out");
+        // Signed out: drag-in mode if asked for (?try, or chosen before in this browser), else the welcome page.
+        const wantsGuest = new URLSearchParams(window.location.search).has("try") || localStorage.getItem(GUEST_KEY) === "1";
+        setPhase(a ? "in" : wantsGuest ? "guest" : "out");
       })
       .catch((e) => {
         setAuthError(String(e?.errorCode || e?.message || e));
@@ -51,6 +53,7 @@ export default function App() {
               <button className="link" onClick={() => signOut()}>Sign out</button>
             </>
           )}
+          {phase === "guest" && <button className="link" onClick={() => signIn()}>Sign in</button>}
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
         </span>
       </header>
@@ -61,19 +64,23 @@ export default function App() {
           <button className="primary" onClick={() => signIn()}>Try again</button>
         </div>
       )}
-      {phase === "out" && <SignedOut />}
+      {phase === "out" && <SignedOut onTry={() => (localStorage.setItem(GUEST_KEY, "1"), setPhase("guest"))} />}
+      {phase === "guest" && <Guest onLeave={() => (localStorage.removeItem(GUEST_KEY), setPhase("out"))} />}
       {phase === "in" && account && <Workspace accountId={account.homeAccountId} />}
     </div>
   );
 }
 
-function SignedOut() {
+const GUEST_KEY = "mailai.guest";
+
+function SignedOut({ onTry }: { onTry: () => void }) {
   return (
     <main className="welcome">
       <Mark size={88} />
       <h1 className="title">Welcome to Mail AI</h1>
       <p className="lede">Start getting vessel positions out of your inbox.</p>
       <button className="primary big" onClick={() => signIn()}>Sign in with Microsoft</button>
+      <button className="link try-guest" onClick={onTry}>Or try it without signing in: drop in a few emails</button>
       <p className="small muted about"><a href="https://mailai.uk/">What is Mail AI?</a></p>
     </main>
   );
@@ -90,7 +97,6 @@ function Workspace({ accountId }: { accountId: string }) {
   const [store, setStore] = useState<VesselStore | null>(null);
   const [emails, setEmails] = useState<StoredEmail[]>([]);
   const [keep, setKeep] = useState(keepDays());
-  const [tab, setTab] = useState<"vessels" | "cargoes">("vessels");
   const [listening, setListening] = useState(false);
   const [listenInfo, setListenInfo] = useState<{ checked: Date | null; found: number; error: string; signIn: boolean }>({ checked: null, found: 0, error: "", signIn: false });
   const [fresh, setFresh] = useState<Set<string>>(new Set()); // rows that arrived while listening
@@ -144,18 +150,8 @@ function Workspace({ accountId }: { accountId: string }) {
     if (from < day(keepSince(days))) setFrom(day(keepSince(days)));
   }
 
-  // Clearing takes two clicks: the first arms it for a few seconds, the second deletes.
-  const [clearArmed, setClearArmed] = useState(false);
-  useEffect(() => {
-    if (!clearArmed) return;
-    const t = setTimeout(() => setClearArmed(false), 4000);
-    return () => clearTimeout(t);
-  }, [clearArmed]);
-
   async function clearAll() {
     if (!store) return;
-    if (!clearArmed) return setClearArmed(true);
-    setClearArmed(false);
     await store.clear();
     setEmails([]);
     setFresh(new Set());
@@ -316,13 +312,7 @@ function Workspace({ accountId }: { accountId: string }) {
     prevFresh.current = fresh.size;
   }, [fresh]);
 
-  const counts = useMemo(
-    () => ({
-      vessels: emails.reduce((n, e) => n + e.vessels.length, 0),
-      cargoes: emails.reduce((n, e) => n + (e.cargoes?.length ?? 0), 0),
-    }),
-    [emails],
-  );
+  const counts = useCounts(emails);
 
   if (folderErr) return <p className="center">Couldn't read your mail folders: {folderErr}</p>;
 
@@ -410,28 +400,20 @@ function Workspace({ accountId }: { accountId: string }) {
         </section>
       )}
 
-      {counts.vessels + counts.cargoes > 0 && (
-        <section className="results">
-          <div className="tabs" role="tablist">
-            {(["vessels", "cargoes"] as const).map((t) => (
-              <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "tab on" : "tab"} onClick={() => setTab(t)}>
-                {t === "vessels" ? "Vessels" : "Cargoes"} <span>{counts[t].toLocaleString()}</span>
-              </button>
-            ))}
-          </div>
-          {tab === "vessels" ? <VesselTable emails={emails} day={day(new Date())} {...zoneProps} /> : <CargoTable emails={emails} day={day(new Date())} {...zoneProps} />}
+      <Results
+        emails={emails}
+        zoneProps={zoneProps}
+        footer={
           <p className="db-line muted small">
             Saved in this browser for
             <select value={keep} onChange={(e) => changeKeep(Number(e.target.value))} aria-label="Keep saved rows for">
               {KEEP_OPTIONS.map((d) => <option key={d} value={d}>{d} days</option>)}
             </select>
             .
-            <button className={clearArmed ? "link danger" : "link"} onClick={clearAll} onBlur={() => setClearArmed(false)}>
-              {clearArmed ? "Click again to delete all" : "Clear saved data"}
-            </button>
+            <ClearButton onClear={clearAll} />
           </p>
-        </section>
-      )}
+        }
+      />
 
       <p className="disclaimer">Mail AI can make mistakes. Check important details against the original email.</p>
     </main>
