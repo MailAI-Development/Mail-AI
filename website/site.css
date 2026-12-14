@@ -111,7 +111,7 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
 .try-samples { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-3); font: var(--text-small); color: var(--hull-muted); }
 .try textarea {
   display: block; width: 100%; min-height: 220px; resize: vertical; padding: var(--space-3) var(--space-4);
-  font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--hull);
+  font: 15px/1.5 var(--font-sans); color: var(--hull);
   background: var(--chart-raised); border: 1px solid var(--line-strong); border-radius: var(--radius-md);
 }
 .try textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
