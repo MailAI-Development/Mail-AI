@@ -105,6 +105,29 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
 .positions tr.selected td { background: var(--chart-sunk); }
 .positions tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--signal); }
 
+/* ── Try it (try.js) ──────────────────────────────────────── */
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.try { max-width: 960px; }
+.try-samples { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-3); font: var(--text-small); color: var(--hull-muted); }
+.try textarea {
+  display: block; width: 100%; min-height: 220px; resize: vertical; padding: var(--space-3) var(--space-4);
+  font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--hull);
+  background: var(--chart-raised); border: 1px solid var(--line-strong); border-radius: var(--radius-md);
+}
+.try textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.try-actions { display: flex; align-items: center; gap: var(--space-4); margin-top: var(--space-4); flex-wrap: wrap; }
+.try-status { font: var(--text-small); color: var(--hull-muted); }
+.try-status.error { color: var(--state-error); }
+.try-note { margin-top: var(--space-3); font: var(--text-small); color: var(--hull-muted); }
+.try-result { margin-top: var(--space-8); }
+.try-result h3 { font: var(--text-subheading); margin: var(--space-6) 0 var(--space-3); }
+.try-result h3:first-child { margin-top: 0; }
+.try-result h3 span { color: var(--hull-muted); font-weight: 400; }
+.try-result .preview { margin-top: 0; }
+.try-result .empty { color: var(--hull-muted); }
+.try-cta { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; margin-top: var(--space-6); }
+.try-cta p { color: var(--hull-muted); }
+
 /* ── Sections ─────────────────────────────────────────────── */
 section.block { padding: var(--space-12) 0; }
 .section-head { max-width: 640px; margin-bottom: var(--space-8); }

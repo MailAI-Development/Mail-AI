@@ -4,6 +4,8 @@
  *
  *   POST /v2/extract   Authorization: Bearer <Microsoft ID token>  (web app)  or X-App-Token (eval scripts)
  *                      body {"subject", "body"} -> {"vessels": [...], "cargoes": [...]}; prompt, schema and cleanup in extract.js
+ *   POST /v2/try       homepage "Try it" box, no sign-in: body {"text"} (one email) -> same output as /v2/extract;
+ *                      limited to TRY_PER_VISITOR a day per visitor (hashed IP) and TRY_PER_DAY in total (D1 try_usage)
  *   GET  /v2/me        plan, trial and usage for the signed-in user (account.js)
  *   POST /v2/checkout, /v2/checkout/confirm, /v2/billing-portal, /stripe/webhook   Stripe billing (stripe.js)
  *   POST /kofi/webhook legacy: records Ko-fi payments (kofi.js)
@@ -149,6 +151,88 @@ async function handleStripeWebhook(request, env) {
   return json(200, { received: true });
 }
 
+// One OpenAI call with the extraction prompt; throws on any failure. Never logs email content.
+async function runExtraction(env, text) {
+  const resp = await fetch(OPENAI_URL, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${env.OPENAI_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: env.OPENAI_MODEL_V2 || "gpt-5.4-mini",
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: text },
+      ],
+      response_format: RESPONSE_FORMAT,
+      ...(env.OPENAI_REASONING_V2 ? { reasoning_effort: env.OPENAI_REASONING_V2 } : {}),
+    }),
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+  });
+  if (!resp.ok) {
+    throw new Error(`OpenAI error ${resp.status}: ${(await resp.text()).slice(0, 500)}`);
+  }
+  const data = await resp.json();
+  const parsed = JSON.parse(data.choices[0].message.content);
+  return { vessels: cleanVessels(parsed.vessels), cargoes: cleanCargoes(parsed.cargoes) };
+}
+
+// "Try it" box on the homepage: no sign-in, so it's limited per visitor per day and in total per day.
+// Visitors are counted by a hash of IP + day + server secret; the IP itself is never stored.
+const TRY_MAX_CHARS = 8000;
+async function tryKey(request, env, day) {
+  // Netlify forwards the visitor's IP in x-nf-client-connection-ip; direct calls have cf-connecting-ip.
+  const ip = request.headers.get("x-nf-client-connection-ip") || request.headers.get("cf-connecting-ip") || "unknown";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${ip}|${day}|${env.MAILAI_APP_SECRET || ""}`));
+  return [...new Uint8Array(digest)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function bumpTry(env, key, day, by) {
+  const row = await env.DB.prepare(
+    "INSERT INTO try_usage (key, day, count) VALUES (?1, ?2, ?3) ON CONFLICT (key, day) DO UPDATE SET count = count + ?3 RETURNING count",
+  ).bind(key, day, by).first();
+  return row?.count ?? 0;
+}
+
+async function handleTry(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json(400, { detail: "Invalid JSON" });
+  }
+  const raw = typeof body?.text === "string" ? body.text.trim() : "";
+  if (!raw) return json(400, { detail: "Paste an email first." });
+  if (raw.length > TRY_MAX_CHARS) return json(400, { detail: `That's too long for the try-it box (max ${TRY_MAX_CHARS.toLocaleString("en-GB")} characters). Paste one email.` });
+
+  // Limits, checked before spending on OpenAI.
+  const day = new Date().toISOString().slice(0, 10);
+  const perVisitor = parseInt(env.TRY_PER_VISITOR || "5", 10);
+  const perDay = parseInt(env.TRY_PER_DAY || "300", 10);
+  const key = await tryKey(request, env, day);
+  if ((await bumpTry(env, "*", day, 1)) > perDay) {
+    await bumpTry(env, "*", day, -1);
+    return json(429, { detail: "The try-it box is busy today. Start a free trial to use Mail AI on your own inbox." });
+  }
+  if ((await bumpTry(env, key, day, 1)) > perVisitor) {
+    await bumpTry(env, key, day, -1);
+    await bumpTry(env, "*", day, -1);
+    return json(429, { detail: `That's the ${perVisitor} free tries for today. Start a free trial to use Mail AI on your own inbox.` });
+  }
+
+  const first = raw.split("\n", 1)[0];
+  const subject = /^subject:/i.test(first) ? first.replace(/^subject:\s*/i, "") : "";
+  const rest = subject ? raw.slice(first.length) : raw;
+  try {
+    return json(200, await runExtraction(env, `Subject: ${subject}\n\n${trimBody(rest)}`));
+  } catch (e) {
+    console.log(`try extract failed: ${e}`);
+    await bumpTry(env, key, day, -1);
+    await bumpTry(env, "*", day, -1);
+    return json(502, { detail: "Something went wrong. Please try again." });
+  }
+}
+
 async function handleExtractV2(request, env) {
   const user = await webUser(request, env);
   if (!user && !(await authorized(request, env))) {
@@ -181,31 +265,7 @@ ${trimBody(body.body)}`;
   }
 
   try {
-    const resp = await fetch(OPENAI_URL, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${env.OPENAI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: env.OPENAI_MODEL_V2 || "gpt-5.4-mini",
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: text },
-        ],
-        response_format: RESPONSE_FORMAT,
-        ...(env.OPENAI_REASONING_V2 ? { reasoning_effort: env.OPENAI_REASONING_V2 } : {}),
-      }),
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    });
-    if (!resp.ok) {
-      console.log(`OpenAI error ${resp.status}: ${(await resp.text()).slice(0, 500)}`);
-      if (account) await refund(env, account);
-      return json(502, { detail: "Upstream error" });
-    }
-    const data = await resp.json();
-    const parsed = JSON.parse(data.choices[0].message.content);
-    return json(200, { vessels: cleanVessels(parsed.vessels), cargoes: cleanCargoes(parsed.cargoes) });
+    return json(200, await runExtraction(env, text));
   } catch (e) {
     // Never log email content; only the error.
     console.log(`v2 extract failed: ${e}`);
@@ -226,6 +286,10 @@ export default {
     if (pathname === "/v2/extract") {
       if (request.method !== "POST") return json(405, { detail: "Method not allowed" });
       return handleExtractV2(request, env);
+    }
+    if (pathname === "/v2/try") {
+      if (request.method !== "POST") return json(405, { detail: "Method not allowed" });
+      return handleTry(request, env);
     }
     if (pathname === "/v2/me") {
       if (request.method !== "GET") return json(405, { detail: "Method not allowed" });
