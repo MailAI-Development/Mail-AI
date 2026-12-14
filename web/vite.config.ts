@@ -9,6 +9,8 @@ const root = import.meta.dirname;
 export default defineConfig(({ command }) => ({
   base: command === "build" ? "/app/" : "/",
   plugins: [react()],
+  // The .msg reader (drag-in mode) decodes text with iconv-lite, which needs Node's Buffer: use the npm "buffer" package.
+  resolve: { alias: { buffer: "buffer/" } },
   build: {
     outDir: resolve(root, "../website/app"),
     emptyOutDir: true,

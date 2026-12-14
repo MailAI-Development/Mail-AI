@@ -6,6 +6,9 @@
  *                      body {"subject", "body"} -> {"vessels": [...], "cargoes": [...]}; prompt, schema and cleanup in extract.js
  *   POST /v2/try       homepage "Try it" box, no sign-in: body {"text"} (one email) -> same output as /v2/extract;
  *                      limited to TRY_PER_VISITOR a day per visitor (hashed IP) and TRY_PER_DAY in total (D1 try_usage)
+ *   GET  /v2/guest     drag-in mode (mailai.uk/app without signing in): -> {"left", "limit"} free emails today
+ *   POST /v2/guest     body {"subject", "body"} -> /v2/extract's output plus "left"; GUEST_PER_VISITOR a day per
+ *                      visitor (hashed IP) and GUEST_PER_DAY in total (D1 try_usage, keys prefixed "g:")
  *   GET  /v2/me        plan, trial and usage for the signed-in user (account.js)
  *   POST /v2/checkout, /v2/checkout/confirm, /v2/billing-portal, /stripe/webhook   Stripe billing (stripe.js)
  *   POST /kofi/webhook legacy: records Ko-fi payments (kofi.js)
@@ -233,6 +236,60 @@ async function handleTry(request, env) {
   }
 }
 
+// Drag-in mode: the web app without signing in. Emails are dropped or pasted in; limited like the try box,
+// but with a larger daily allowance per visitor. Same hashed-IP key, prefixed so the two allowances are separate.
+function guestLimits(env) {
+  return { perVisitor: parseInt(env.GUEST_PER_VISITOR || "20", 10), perDay: parseInt(env.GUEST_PER_DAY || "2000", 10) };
+}
+
+async function guestUsed(env, key, day) {
+  const row = await env.DB.prepare("SELECT count FROM try_usage WHERE key = ?1 AND day = ?2").bind(key, day).first();
+  return row?.count ?? 0;
+}
+
+async function handleGuest(request, env) {
+  const day = new Date().toISOString().slice(0, 10);
+  const { perVisitor, perDay } = guestLimits(env);
+  const key = `g:${await tryKey(request, env, day)}`;
+  if (request.method === "GET") {
+    return json(200, { left: Math.max(0, perVisitor - (await guestUsed(env, key, day))), limit: perVisitor });
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json(400, { detail: "Invalid JSON" });
+  }
+  const subject = typeof body?.subject === "string" ? body.subject : "";
+  if (typeof body?.body !== "string" || !body.body.trim()) return json(400, { detail: "Invalid request" });
+  const text = `Subject: ${subject}
+
+${trimBody(body.body)}`;
+  if (text.length > parseInt(env.MAX_INPUT_CHARS || "40000", 10)) return json(400, { detail: "Input too large" });
+
+  // Limits, checked before spending on OpenAI.
+  if ((await bumpTry(env, "g*", day, 1)) > perDay) {
+    await bumpTry(env, "g*", day, -1);
+    return json(429, { detail: "busy", left: 0, limit: perVisitor });
+  }
+  const used = await bumpTry(env, key, day, 1);
+  if (used > perVisitor) {
+    await bumpTry(env, key, day, -1);
+    await bumpTry(env, "g*", day, -1);
+    return json(429, { detail: "daily_cap", left: 0, limit: perVisitor });
+  }
+
+  try {
+    return json(200, { ...(await runExtraction(env, text)), left: perVisitor - used, limit: perVisitor });
+  } catch (e) {
+    console.log(`guest extract failed: ${e}`);
+    await bumpTry(env, key, day, -1);
+    await bumpTry(env, "g*", day, -1);
+    return json(502, { detail: "Upstream error" });
+  }
+}
+
 async function handleExtractV2(request, env) {
   const user = await webUser(request, env);
   if (!user && !(await authorized(request, env))) {
@@ -290,6 +347,10 @@ export default {
     if (pathname === "/v2/try") {
       if (request.method !== "POST") return json(405, { detail: "Method not allowed" });
       return handleTry(request, env);
+    }
+    if (pathname === "/v2/guest") {
+      if (request.method !== "POST" && request.method !== "GET") return json(405, { detail: "Method not allowed" });
+      return handleGuest(request, env);
     }
     if (pathname === "/v2/me") {
       if (request.method !== "GET") return json(405, { detail: "Method not allowed" });

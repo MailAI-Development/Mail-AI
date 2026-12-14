@@ -74,6 +74,43 @@ export async function extractEmail(subject: string, body: string): Promise<Extra
   return { vessels: [], cargoes: [] };
 }
 
+/** The free daily allowance without signing in is used up ("busy": the shared allowance for everyone is). */
+export class GuestLimit extends Error {
+  constructor(public reason: "daily_cap" | "busy", public limit: number) {
+    super(reason === "busy" ? "Free extractions are busy today" : "Today's free emails are used up");
+  }
+}
+
+/** Extract without signing in (drag-in mode): no token, a small daily allowance per visitor. Returns how many are left. */
+export async function extractGuest(subject: string, body: string): Promise<Extracted & { left: number; limit: number }> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await fetch(`${window.location.origin}/v2/guest`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subject, body }),
+    });
+    if (res.ok) {
+      const j = (await res.json()) as Partial<Extracted> & { left: number; limit: number };
+      return { vessels: j.vessels ?? [], cargoes: j.cargoes ?? [], left: j.left, limit: j.limit };
+    }
+    if (res.status === 429) {
+      const b = (await res.json()) as { detail: "daily_cap" | "busy"; limit: number };
+      throw new GuestLimit(b.detail, b.limit);
+    }
+    if (res.status === 400) throw new Error("Email too large or unreadable");
+    if (attempt < 2) await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+    else throw new Error(`Extraction failed (${res.status})`);
+  }
+  return { vessels: [], cargoes: [], left: 0, limit: 0 };
+}
+
+/** Free emails left today without signing in. */
+export async function guestAllowance(): Promise<{ left: number; limit: number }> {
+  const res = await fetch(`${window.location.origin}/v2/guest`);
+  if (!res.ok) throw new Error(`Couldn't check the free allowance (${res.status})`);
+  return res.json();
+}
+
 /** Run fn over items with at most `limit` in flight. */
 export async function pool<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
   let i = 0;

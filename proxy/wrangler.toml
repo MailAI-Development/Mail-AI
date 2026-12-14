@@ -11,6 +11,8 @@ OPENAI_REASONING_V2 = "none"     # Luna with no thinking: same accuracy on the e
 MAX_INPUT_CHARS = "40000"
 TRY_PER_VISITOR = "5"            # homepage "Try it" box (POST /v2/try): tries per visitor per day
 TRY_PER_DAY = "300"              # ...and in total per day (~$0.12 a day at most)
+GUEST_PER_VISITOR = "20"         # web app without signing in (/v2/guest): emails per visitor per day
+GUEST_PER_DAY = "2000"           # ...and in total per day (~$0.80 a day at most)
 # Set as Worker secrets (they differ between Stripe test and live mode, so not fixed here):
 #   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PORTAL_CONFIG (bpc_… from scripts/stripe_setup.mjs),
 #   STRIPE_CHECKOUT_ALLOW (comma-separated emails allowed to buy, "*" = everyone)

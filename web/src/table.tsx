@@ -201,7 +201,9 @@ export function ZoneCell(props: {
 export const receivedCell = (r: BaseRow) => <td className="muted nowrap">{fmtReceived(r.received)}</td>;
 export const fromCell = (r: BaseRow) => <td className="muted clip">{r.from}</td>;
 export const emailCell = (r: BaseRow) => (
-  <td className="clip"><a href={r.webLink} target="_blank" rel="noreferrer">{r.subject || "(no subject)"}</a></td>
+  <td className="clip">
+    {r.webLink ? <a href={r.webLink} target="_blank" rel="noreferrer">{r.subject || "(no subject)"}</a> : r.subject || "(no subject)"}
+  </td>
 );
 
 /** A movable column: its header (given the drag props to spread on its <th>) and its cell for a row. */
