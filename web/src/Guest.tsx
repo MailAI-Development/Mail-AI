@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { signIn } from "./auth";
 import { extractGuest, GuestLimit, guestAllowance, looksRelevant, pool } from "./extract";
-import { ACCEPT, fromText, readFile, type Dropped } from "./dropped";
+import { ACCEPT, fromText, htmlToText, readFile, type Dropped } from "./dropped";
 import { loadZones } from "./zones";
 import { VesselStore, type StoredEmail } from "./store";
 import { ClearButton, Results, useCounts } from "./Results";
@@ -25,6 +25,8 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
   const [items, setItems] = useState<Item[]>([]);
   const [over, setOver] = useState(false);
   const [pasted, setPasted] = useState("");
+  // Subjects of emails dragged from new Outlook / Outlook on the web, which hand over only a reference, not the email.
+  const [refOnly, setRefOnly] = useState<string[] | null>(null);
   const [zonesReady, setZonesReady] = useState(false);
   const [zoneVersion, setZoneVersion] = useState(0);
   const [rowZones, setRowZones] = useState<Record<string, string>>({});
@@ -94,12 +96,48 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
   function onDrop(ev: DragEvent) {
     ev.preventDefault();
     setOver(false);
+    setRefOnly(null);
     const files = [...(ev.dataTransfer.files ?? [])];
     if (files.length) return addFiles(files);
+    // New Outlook and Outlook on the web: a "maillistrow" with ids and subjects only, never the email's contents.
+    const row = ev.dataTransfer.getData("maillistrow");
+    if (row) {
+      let subjects: string[] = [];
+      try {
+        subjects = (JSON.parse(row) as { subjects?: string[] }).subjects ?? [];
+      } catch {
+        /* shown without subjects */
+      }
+      return setRefOnly(subjects);
+    }
     // Text dragged from an email (a selection) rather than the email itself.
     const text = ev.dataTransfer.getData("text/plain");
     if (text.trim()) add([{ name: "Dragged text", read: () => fromText(text) }]);
   }
+
+  // Ctrl+V anywhere on the page (outside a text box) adds the copied email.
+  useEffect(() => {
+    function onPaste(e: ClipboardEvent) {
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, [contenteditable]")) return;
+      const plain = e.clipboardData?.getData("text/plain") ?? "";
+      const text = plain.trim() ? plain : htmlToText(e.clipboardData?.getData("text/html") ?? "");
+      if (!text.trim()) return;
+      e.preventDefault();
+      setRefOnly(null);
+      add([{ name: "Pasted email", read: () => fromText(text) }]);
+    }
+    // Something dropped outside the box shouldn't make the browser open or download it.
+    const block = (e: Event) => e.preventDefault();
+    document.addEventListener("paste", onPaste);
+    window.addEventListener("dragover", block);
+    window.addEventListener("drop", block);
+    return () => {
+      document.removeEventListener("paste", onPaste);
+      window.removeEventListener("dragover", block);
+      window.removeEventListener("drop", block);
+    };
+  });
 
   function addPasted() {
     const text = pasted;
@@ -129,8 +167,9 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
       >
         <h1>Drop emails here</h1>
         <p className="muted">
-          Drag position lists and cargo orders straight from Outlook, or drop saved <b>.msg</b> / <b>.eml</b> files.
-          Select several to add them at once.
+          Drop saved <b>.msg</b> or <b>.eml</b> files (several at once is fine), or drag emails straight from classic Outlook.
+          <br />
+          Or open an email, select it all and copy it (<kbd>Ctrl</kbd>+<kbd>A</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd>), then press <kbd>Ctrl</kbd>+<kbd>V</kbd> on this page.
         </p>
         <div className="drop-actions">
           <button className="primary" onClick={() => fileInput.current?.click()} disabled={!store}>Choose files</button>
@@ -149,6 +188,22 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
           <button onClick={addPasted} disabled={!pasted.trim() || !store}>Add</button>
         </details>
       </section>
+
+      {refOnly && (
+        <div className="notice ref-only" role="alert">
+          <div>
+            <p>
+              <b>{refOnly.length === 1 ? `"${refOnly[0]}"` : refOnly.length > 1 ? `${refOnly.length} emails` : "That email"}</b>{" "}
+              came from the new Outlook, which only passes on a link to the email, not the email itself.
+            </p>
+            <p className="muted small">
+              Instead, open the email, click into its text, press <kbd>Ctrl</kbd>+<kbd>A</kbd> then <kbd>Ctrl</kbd>+<kbd>C</kbd>, and
+              press <kbd>Ctrl</kbd>+<kbd>V</kbd> here. Or sign in with Microsoft and Mail AI reads your inbox itself, no copying needed.
+            </p>
+          </div>
+          <button className="link" onClick={() => setRefOnly(null)}>Dismiss</button>
+        </div>
+      )}
 
       {limitHit && (
         <p className="notice">
