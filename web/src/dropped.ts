@@ -54,12 +54,14 @@ async function fromMsg(buf: ArrayBuffer): Promise<Omit<Dropped, "id">> {
   };
 }
 
-/** Pasted or .txt text: an optional "Subject:" first line, then the email. */
+/** Pasted or .txt text: the subject on the first line (optionally "Subject: ..."), then the email. */
 export async function fromText(text: string, received = new Date().toISOString()): Promise<Dropped> {
   const raw = text.replace(/\r\n/g, "\n").trim();
   const first = raw.split("\n", 1)[0];
-  const subject = /^subject:/i.test(first) ? first.replace(/^subject:\s*/i, "").trim() : "";
-  const body = subject ? raw.slice(first.length).trim() : raw;
+  // "Subject: ..." if given; otherwise a short first line is the subject (copying an open email in Outlook starts with it).
+  const labelled = /^subject:/i.test(first);
+  const subject = labelled ? first.replace(/^subject:\s*/i, "").trim() : first.trim().length <= 200 ? first.trim() : "";
+  const body = labelled || subject ? raw.slice(first.length).trim() || raw : raw;
   return { id: await idOf(subject, body), received, from: "Pasted", subject, body };
 }
 
