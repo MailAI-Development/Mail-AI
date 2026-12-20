@@ -251,8 +251,7 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
         <div className="notice sample" ref={demoNotice}>
           <div>
             <p>
-              <b>This is a sample.</b> Three made-up broker emails, messy as they come, and the tables Mail AI makes from them.
-              Now drop in one of yours.
+              Here's a sample extraction of three made-up broker emails below.
             </p>
             <details>
               <summary>See the emails it read</summary>
