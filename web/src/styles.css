@@ -221,6 +221,7 @@ td select { height: 28px; font: var(--text-small); padding: 0 var(--space-2); ma
   border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
 }
 .notice.ref-only, .notice.sample { align-items: flex-start; scroll-margin-top: var(--space-4); }
+.notice.sample { margin-top: var(--space-8); }
 .notice.sample p { margin: 0; }
 .notice.sample summary { margin-top: var(--space-2); cursor: pointer; color: var(--signal-ink); font: var(--text-small); font-weight: 500; }
 .notice.sample article { margin-top: var(--space-3); }
