@@ -12,7 +12,7 @@ type Row = Vessel & BaseRow & { dateKey: number | null };
 type View = Row & { earlier: Row[] };
 
 /** Same vessel across emails: ignore case, an MV/M.V. prefix, spaces and punctuation. */
-const vesselKey = (r: Row) => collapse(r.name.replace(/^\s*M\.?\s?V\.?\s+/i, ""));
+export const vesselKey = (r: Pick<Vessel, "name">) => collapse(r.name.replace(/^\s*M\.?\s?V\.?\s+/i, ""));
 
 const COLUMNS: Column<View>[] = [
   { header: "Vessel", width: 26, cell: (r) => text(r.name) },

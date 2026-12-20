@@ -2,16 +2,17 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { StoredEmail } from "./store";
 import type { ZoneProps } from "./table";
-import { VesselTable } from "./VesselTable";
-import { CargoTable } from "./CargoTable";
+import { VesselTable, vesselKey } from "./VesselTable";
+import { CargoTable, cargoKey } from "./CargoTable";
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
 export function useCounts(emails: StoredEmail[]) {
   return useMemo(
     () => ({
-      vessels: emails.reduce((n, e) => n + e.vessels.length, 0),
-      cargoes: emails.reduce((n, e) => n + (e.cargoes?.length ?? 0), 0),
+      // The same vessel or order seen in several emails is one row in the table, so it counts once.
+      vessels: new Set(emails.flatMap((e) => e.vessels.map(vesselKey))).size,
+      cargoes: new Set(emails.flatMap((e) => (e.cargoes ?? []).map(cargoKey))).size,
     }),
     [emails],
   );

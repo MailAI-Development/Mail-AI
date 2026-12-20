@@ -21,7 +21,7 @@ export const fmtQty = (c: Cargo) =>
  * The same order sent round by several brokers: same kind, commodity and route (first load and discharge place).
  * Time charters with no cargo named are told apart by charterer.
  */
-const cargoKey = (r: Row) =>
+export const cargoKey = (r: Cargo) =>
   [r.kind, collapse(r.cargo) || collapse(r.account), collapse(firstPlace(r.load_location)), collapse(firstPlace(r.discharge_location))].join("|");
 
 const COLUMNS: Column<View>[] = [
