@@ -220,7 +220,14 @@ td select { height: 28px; font: var(--text-small); padding: 0 var(--space-2); ma
   font: var(--text-body); color: var(--hull); background: var(--chart); resize: vertical;
   border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
 }
-.notice.ref-only { align-items: flex-start; }
+.notice.ref-only, .notice.sample { align-items: flex-start; scroll-margin-top: var(--space-4); }
+.notice.sample p { margin: 0; }
+.notice.sample summary { margin-top: var(--space-2); cursor: pointer; color: var(--signal-ink); font: var(--text-small); font-weight: 500; }
+.notice.sample article { margin-top: var(--space-3); }
+.notice.sample pre {
+  margin: var(--space-1) 0 0; padding: var(--space-3); max-height: 260px; overflow: auto; white-space: pre-wrap;
+  font: 12px/1.5 var(--font-mono, ui-monospace, monospace); background: var(--chart); border: 1px solid var(--line); border-radius: var(--radius-sm);
+}
 .notice.ref-only p { margin: 0; }
 .notice.ref-only p + p { margin-top: var(--space-1); }
 kbd { font: 600 12px/1 var(--font-mono, ui-monospace, monospace); padding: 2px 5px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; background: var(--chart); }

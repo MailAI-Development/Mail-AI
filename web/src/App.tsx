@@ -7,7 +7,7 @@ import { loadZones } from "./zones";
 import { KEEP_OPTIONS, keepDays, keepSince, setKeepDays, VesselStore, type StoredEmail } from "./store";
 import { confirmCheckout, fetchStatus, LimitError, openBillingPortal, PLAN_INFO, type Status } from "./account";
 import { Plans } from "./Plans";
-import { Mark, Ping, ThemeToggle, Wake } from "./Brand";
+import { Lockup, Mark, Ping, ThemeToggle, Wake } from "./Brand";
 import { currentTheme, setTheme } from "./theme";
 import type { ZoneProps } from "./table";
 import { ClearButton, Results, useCounts } from "./Results";
@@ -32,8 +32,9 @@ export default function App() {
     initAuth()
       .then((a) => {
         setAccount(a);
-        // Signed out: drag-in mode if asked for (?try, or chosen before in this browser), else the welcome page.
-        const wantsGuest = new URLSearchParams(window.location.search).has("try") || localStorage.getItem(GUEST_KEY) === "1";
+        // Signed out: drag-in mode if asked for (?try or ?sample, or chosen before in this browser), else the welcome page.
+        const q = new URLSearchParams(window.location.search);
+        const wantsGuest = q.has("try") || q.has("sample") || localStorage.getItem(GUEST_KEY) === "1";
         setPhase(a ? "in" : wantsGuest ? "guest" : "out");
       })
       .catch((e) => {
@@ -45,7 +46,7 @@ export default function App() {
   return (
     <div className="shell">
       <header className="bar">
-        <Mark size={36} />
+        <Lockup height={32} />
         <span className="who">
           {account && (
             <>
