@@ -7,6 +7,7 @@ import { signIn } from "./auth";
 import { extractGuest, GuestLimit, guestAllowance, looksRelevant, pool } from "./extract";
 import { ACCEPT, fromText, htmlToText, readFile, type Dropped } from "./dropped";
 import { loadZones } from "./zones";
+import { sample } from "./sample";
 import { VesselStore, type StoredEmail } from "./store";
 import { ClearButton, Results, useCounts } from "./Results";
 import { Ping } from "./Brand";
@@ -30,6 +31,9 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
   const [zonesReady, setZonesReady] = useState(false);
   const [zoneVersion, setZoneVersion] = useState(0);
   const [rowZones, setRowZones] = useState<Record<string, string>>({});
+  // The sample list ("Try a sample list"): shown in place of your own emails until you add one or close it.
+  const [demo, setDemo] = useState<ReturnType<typeof sample> | null>(null);
+  const demoNotice = useRef<HTMLDivElement>(null);
   const nextKey = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const counts = useCounts(emails);
@@ -37,6 +41,8 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
   useEffect(() => {
     loadZones().finally(() => setZonesReady(true));
     guestAllowance().then(setAllowance).catch(() => {});
+    // /app/?try&sample opens straight onto the sample list.
+    if (new URLSearchParams(window.location.search).has("sample")) setDemo(sample());
     VesselStore.open("guest")
       .then(async (s) => (setEmails(await s.all()), setStore(s)))
       .catch(() => setStore(null));
@@ -47,6 +53,7 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
   /** Read, skip what's saved or isn't a list, extract the rest. */
   async function add(sources: { name: string; read: () => Promise<Dropped> }[]) {
     if (!store || !sources.length) return;
+    setDemo(null);
     const batch = sources.map((s) => ({ ...s, key: nextKey.current++ }));
     setItems((cur) => [...batch.map((b): Item => ({ key: b.key, name: b.name, state: "reading" })), ...cur]);
 
@@ -146,6 +153,12 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
     add([{ name: "Pasted email", read: () => fromText(text) }]);
   }
 
+  function showSample() {
+    setDemo(sample());
+    setRefOnly(null);
+    requestAnimationFrame(() => demoNotice.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
   async function clearAll() {
     if (!store) return;
     await store.clear();
@@ -155,7 +168,7 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
 
   const busy = items.some((i) => i.state === "reading" || i.state === "waiting" || i.state === "extracting");
   const out = allowance?.left === 0;
-  const zoneProps: ZoneProps = { zonesReady, zoneVersion, onPortZone: () => setZoneVersion((v) => v + 1), rowZones, setRowZones, fresh: new Set(), accountId: "guest" };
+  const zoneProps: ZoneProps = { zonesReady, zoneVersion, onPortZone: () => setZoneVersion((v) => v + 1), rowZones, setRowZones, fresh: new Set(), accountId: demo ? "sample" : "guest" };
 
   return (
     <main className="work guest">
@@ -167,12 +180,13 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
       >
         <h1>Drop emails here</h1>
         <p className="muted">
-          Drop saved <b>.msg</b> or <b>.eml</b> files (several at once is fine), or drag emails straight from classic Outlook.
+          Drop saved <b>.msg</b> or <b>.eml</b> files, or drag emails straight from classic Outlook.
           <br />
           Or open an email, select it all and copy it (<kbd>Ctrl</kbd>+<kbd>A</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd>), then press <kbd>Ctrl</kbd>+<kbd>V</kbd> on this page.
         </p>
         <div className="drop-actions">
           <button className="primary" onClick={() => fileInput.current?.click()} disabled={!store}>Choose files</button>
+          <button onClick={showSample}>Try a sample list</button>
           <input ref={fileInput} type="file" accept={ACCEPT} multiple hidden onChange={(e) => (e.target.files && addFiles(e.target.files), (e.target.value = ""))} />
           {allowance && (
             <span className={out ? "badge off" : "badge"} title="Emails that aren't position lists or cargo orders are skipped and don't count.">
@@ -233,14 +247,39 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
         </section>
       )}
 
+      {demo && (
+        <div className="notice sample" ref={demoNotice}>
+          <div>
+            <p>
+              <b>This is a sample.</b> Three made-up broker emails, messy as they come, and the tables Mail AI makes from them.
+              Now drop in one of yours.
+            </p>
+            <details>
+              <summary>See the emails it read</summary>
+              {demo.raw.map((e) => (
+                <article key={e.id}>
+                  <p className="small"><b>{e.subject}</b> <span className="muted">from {e.from}</span></p>
+                  <pre>{e.body}</pre>
+                </article>
+              ))}
+            </details>
+          </div>
+          <button className="link" onClick={() => setDemo(null)}>Close sample</button>
+        </div>
+      )}
+
       <Results
-        emails={emails}
+        emails={demo ? demo.emails : emails}
         zoneProps={zoneProps}
         footer={
-          <p className="db-line muted small">
-            Saved in this browser only.
-            <ClearButton onClear={clearAll} />
-          </p>
+          demo ? (
+            <p className="db-line muted small">Sample data, not saved.</p>
+          ) : (
+            <p className="db-line muted small">
+              Saved in this browser only.
+              <ClearButton onClear={clearAll} />
+            </p>
+          )
         }
       />
 
@@ -256,7 +295,7 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
 
       <p className="disclaimer">
         Mail AI can make mistakes. Check important details against the original email.{" "}
-        Emails you add are opened in this browser; only their text is sent to be read, and none of it is kept on our servers.{" "}
+        Your emails stay private.{" "}
         <button className="link" onClick={onLeave}>Back</button>
       </p>
     </main>
