@@ -9,7 +9,8 @@ import {
 } from "./table";
 
 type Row = Cargo & BaseRow & { dischargeZone: string; laycanKey: number | null; terms: string | null };
-type View = Row & { earlier: Row[] };
+export type CargoView = Row & { earlier: Row[] };
+type View = CargoView;
 
 const isTC = (c: Cargo) => c.kind === "time_charter";
 
@@ -42,26 +43,32 @@ const COLUMNS: Column<View>[] = [
   ...emailColumns<View>(),
 ];
 
+/** One row per cargo order (latest sighting, with its zones), the same order from other emails in `earlier`. Also used for matching. */
+export function cargoViews(emails: StoredEmail[], z: Pick<ZoneProps, "zonesReady" | "rowZones">): CargoView[] {
+  const rows: Row[] = emails.flatMap((m) =>
+    (m.cargoes ?? []).map((c, i) => {
+      const key = `${m.id}:c${i}`;
+      return {
+        ...c, key, received: m.received, from: m.from, subject: m.subject, webLink: m.webLink,
+        zone: z.zonesReady ? zoneOf(c.load_location, c.load_country, z.rowZones, `${key}:load`) : "",
+        dischargeZone: z.zonesReady ? zoneOf(c.discharge_location, c.discharge_country, z.rowZones, `${key}:discharge`) : "",
+        laycanKey: openDateKey(c.laycan, m.received),
+        terms: isTC(c) ? c.duration : c.rates,
+      };
+    }),
+  );
+  return groupSightings(rows, cargoKey);
+}
+
 /** One row per cargo order, with the same order from other emails under "×N". */
 export function CargoTable({ emails, day, ...z }: { emails: StoredEmail[]; day: string } & ZoneProps) {
   const [editing, setEditing] = useState<string | null>(null);
 
-  const views: View[] = useMemo(() => {
-    const rows: Row[] = emails.flatMap((m) =>
-      (m.cargoes ?? []).map((c, i) => {
-        const key = `${m.id}:c${i}`;
-        return {
-          ...c, key, received: m.received, from: m.from, subject: m.subject, webLink: m.webLink,
-          zone: z.zonesReady ? zoneOf(c.load_location, c.load_country, z.rowZones, `${key}:load`) : "",
-          dischargeZone: z.zonesReady ? zoneOf(c.discharge_location, c.discharge_country, z.rowZones, `${key}:discharge`) : "",
-          laycanKey: openDateKey(c.laycan, m.received),
-          terms: isTC(c) ? c.duration : c.rates,
-        };
-      }),
-    );
-    return groupSightings(rows, cargoKey);
+  const views: View[] = useMemo(
+    () => cargoViews(emails, z),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [emails, z.zonesReady, z.zoneVersion, z.rowZones]); // zoneVersion: recompute after an override
+    [emails, z.zonesReady, z.zoneVersion, z.rowZones], // zoneVersion: recompute after an override
+  );
 
   const t = useTable(
     views,

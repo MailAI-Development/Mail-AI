@@ -59,12 +59,14 @@ M/V AURORA KESTREL  - 63,412 dwt  blt 2019 jpn  -  open Singapore ${slash(2, 4)}
 mv "SILVER MERIDIAN" 57.8k/2012 - opn Port Klang abt ${one(3).toLowerCase()} (geared 4x30t, grabs fitted)
 MV NORTHWIND BAY 61k dwt 2016 // open Qingdao ${nth(6)}
 MV PACIFIC LANTERN 58K/2013 - FIXED, pls delete
+BALTIC SWIFT - 56,300mt dwt - built 2010 - open Hamburg ${slash(8, 10)}
 
 HANDIES
 =======
 1. TIDAL GRACE (38,200/2015) open Paranagua, Brazil ${range(8, 10).toLowerCase()}
 2. CORAL HERON 35.5K/2011 - open Houston o/a ${one(5)}
 3. M/V BLUE SPARROW, 37k / blt 2014 -- dely Mersin ${nth(7)}
+4. CAPE ORCHID 37,100 / 2017 - open Durban ${nth(11)}
 
 Pls revert with any suitable cargoes.
 
@@ -76,9 +78,11 @@ Mob: +00 0000 000000`,
         v("AURORA KESTREL", 63, 2019, "SINGAPORE", "SG", range(2, 4)),
         v("SILVER MERIDIAN", 58, 2012, "PORT KLANG", "MY", one(3)),
         v("NORTHWIND BAY", 61, 2016, "QINGDAO", "CN", one(6)),
+        v("BALTIC SWIFT", 56, 2010, "HAMBURG", "DE", range(8, 10)),
         v("TIDAL GRACE", 38, 2015, "PARANAGUA", "BR", range(8, 10)),
         v("CORAL HERON", 36, 2011, "HOUSTON", "US", one(5)),
         v("BLUE SPARROW", 37, 2014, "MERSIN", "TR", one(7)),
+        v("CAPE ORCHID", 37, 2017, "DURBAN", "ZA", one(11)),
       ],
       cargoes: [],
     },

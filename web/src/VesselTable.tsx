@@ -9,7 +9,8 @@ import {
 } from "./table";
 
 type Row = Vessel & BaseRow & { dateKey: number | null };
-type View = Row & { earlier: Row[] };
+export type VesselView = Row & { earlier: Row[] };
+type View = VesselView;
 
 /** Same vessel across emails: ignore case, an MV/M.V. prefix, spaces and punctuation. */
 export const vesselKey = (r: Pick<Vessel, "name">) => collapse(r.name.replace(/^\s*M\.?\s?V\.?\s+/i, ""));
@@ -25,29 +26,35 @@ const COLUMNS: Column<View>[] = [
   ...emailColumns<View>(),
 ];
 
+/** One row per vessel: its latest open position (with its zone), earlier sightings in `earlier`. Also used for matching. */
+export function vesselViews(emails: StoredEmail[], z: Pick<ZoneProps, "zonesReady" | "rowZones">): VesselView[] {
+  const rows: Row[] = emails.flatMap((m) =>
+    m.vessels.map((v, i) => {
+      const key = `${m.id}:${i}`;
+      return {
+        ...v, key, received: m.received, from: m.from, subject: m.subject, webLink: m.webLink,
+        zone: z.zonesReady ? zoneOf(v.open_location, v.open_country, z.rowZones, `${key}:open`) : "",
+        dateKey: openDateKey(v.open_date, m.received),
+      };
+    }),
+  );
+  return groupSightings(rows, vesselKey).map((v) => ({
+    ...v,
+    // Size and build year don't change, so fill them from any sighting.
+    dwt_k: v.dwt_k ?? v.earlier.find((e) => e.dwt_k != null)?.dwt_k ?? null,
+    built: v.built ?? v.earlier.find((e) => e.built != null)?.built ?? null,
+  }));
+}
+
 /** One row per vessel: its latest open position, with earlier sightings under "×N". */
 export function VesselTable({ emails, day, ...z }: { emails: StoredEmail[]; day: string } & ZoneProps) {
   const [editing, setEditing] = useState<string | null>(null);
 
-  const views: View[] = useMemo(() => {
-    const rows: Row[] = emails.flatMap((m) =>
-      m.vessels.map((v, i) => {
-        const key = `${m.id}:${i}`;
-        return {
-          ...v, key, received: m.received, from: m.from, subject: m.subject, webLink: m.webLink,
-          zone: z.zonesReady ? zoneOf(v.open_location, v.open_country, z.rowZones, `${key}:open`) : "",
-          dateKey: openDateKey(v.open_date, m.received),
-        };
-      }),
-    );
-    return groupSightings(rows, vesselKey).map((v) => ({
-      ...v,
-      // Size and build year don't change, so fill them from any sighting.
-      dwt_k: v.dwt_k ?? v.earlier.find((e) => e.dwt_k != null)?.dwt_k ?? null,
-      built: v.built ?? v.earlier.find((e) => e.built != null)?.built ?? null,
-    }));
+  const views: View[] = useMemo(
+    () => vesselViews(emails, z),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [emails, z.zonesReady, z.zoneVersion, z.rowZones]); // zoneVersion: recompute after an override
+    [emails, z.zonesReady, z.zoneVersion, z.rowZones], // zoneVersion: recompute after an override
+  );
 
   const t = useTable(
     views,
