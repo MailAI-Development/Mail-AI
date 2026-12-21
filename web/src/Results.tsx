@@ -1,9 +1,11 @@
-/** The Vessels / Cargoes tabs over the saved emails, shared by the signed-in workspace and drag-in mode. */
+/** The Vessels / Cargoes / Matches tabs over the saved emails, shared by the signed-in workspace and drag-in mode. */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { StoredEmail } from "./store";
 import type { ZoneProps } from "./table";
-import { VesselTable, vesselKey } from "./VesselTable";
-import { CargoTable, cargoKey } from "./CargoTable";
+import { VesselTable, vesselKey, vesselViews } from "./VesselTable";
+import { CargoTable, cargoKey, cargoViews } from "./CargoTable";
+import { MatchTable } from "./MatchTable";
+import { findMatches } from "./match";
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -19,19 +21,36 @@ export function useCounts(emails: StoredEmail[]) {
 }
 
 export function Results({ emails, zoneProps, footer }: { emails: StoredEmail[]; zoneProps: ZoneProps; footer: ReactNode }) {
-  const [tab, setTab] = useState<"vessels" | "cargoes">("vessels");
+  const [tab, setTab] = useState<"vessels" | "cargoes" | "matches">("vessels");
   const counts = useCounts(emails);
+  const { zonesReady, zoneVersion, rowZones } = zoneProps;
+  const matches = useMemo(
+    () => (zonesReady && counts.vessels && counts.cargoes ? findMatches(vesselViews(emails, zoneProps), cargoViews(emails, zoneProps)) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [emails, zonesReady, zoneVersion, rowZones, counts.vessels, counts.cargoes], // zoneVersion: recompute after an override
+  );
   if (counts.vessels + counts.cargoes === 0) return null;
+  // Matches need both: until there are vessels and cargoes, the tab isn't shown.
+  const tabs = counts.vessels && counts.cargoes ? (["vessels", "cargoes", "matches"] as const) : (["vessels", "cargoes"] as const);
+  const shown = tab === "matches" && tabs.length === 2 ? "vessels" : tab;
+  const label = { vessels: "Vessels", cargoes: "Cargoes", matches: "Matches" };
+  const count = { ...counts, matches: matches.length };
   return (
     <section className="results">
       <div className="tabs" role="tablist">
-        {(["vessels", "cargoes"] as const).map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "tab on" : "tab"} onClick={() => setTab(t)}>
-            {t === "vessels" ? "Vessels" : "Cargoes"} <span>{counts[t].toLocaleString()}</span>
+        {tabs.map((t) => (
+          <button key={t} role="tab" aria-selected={shown === t} className={shown === t ? "tab on" : "tab"} onClick={() => setTab(t)}>
+            {label[t]} <span>{count[t].toLocaleString()}</span>
           </button>
         ))}
       </div>
-      {tab === "vessels" ? <VesselTable emails={emails} day={day(new Date())} {...zoneProps} /> : <CargoTable emails={emails} day={day(new Date())} {...zoneProps} />}
+      {shown === "vessels" ? (
+        <VesselTable emails={emails} day={day(new Date())} {...zoneProps} />
+      ) : shown === "cargoes" ? (
+        <CargoTable emails={emails} day={day(new Date())} {...zoneProps} />
+      ) : (
+        <MatchTable matches={matches} />
+      )}
       {footer}
     </section>
   );
