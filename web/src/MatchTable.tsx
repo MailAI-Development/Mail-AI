@@ -97,6 +97,39 @@ function VesselHead({ v, n }: { v: VesselView; n: number }) {
   );
 }
 
+/** What the three checks do, folded away until asked for. */
+function HowMatched() {
+  return (
+    <details className="how">
+      <summary>How are matches found?</summary>
+      <p>Every open vessel is checked against every cargo order on three things. Each is marked ✓ fits, ~ close or ? not known.</p>
+      <dl>
+        <dt>Size</dt>
+        <dd>
+          The vessel's DWT against the quantity and its tolerance: from the smallest cargo less the tolerance + 1.5K, to the largest plus
+          the tolerance + 10K. 50,000 mt 10% more or less takes 46.5–65K DWT. Time charters are checked against the size wanted
+          (Supramax, Panamax, max 80K DWT…).
+        </dd>
+        <dt>Ballast</dt>
+        <dd>
+          Roughly how long the vessel needs to sail from its open zone to the load or delivery zone: 0–4 days within a zone, more between
+          zones (West Africa to Brazil about 10–14 days). Up to 10 days fits, longer is a long ballast, over 25 days is left out.
+        </dd>
+        <dt>Timing</dt>
+        <dd>
+          Open date plus ballast, against the laycan. Arriving within the laycan fits; earlier or later is close, as the owner can slow
+          down or the laycan may be extended.
+        </dd>
+      </dl>
+      <p>
+        A pair is left out if the size or ballast clearly doesn't work, or if more than one check can't be judged. The rest are listed
+        best fit first, then shortest ballast. Zones and sailing times are approximate on purpose: it's better to show a few vessels too
+        many than to miss a good one.
+      </p>
+    </details>
+  );
+}
+
 export function MatchTable({ matches, day }: { matches: Match[]; day: string }) {
   const [by, setBy] = useState<"cargo" | "vessel">("cargo");
 
@@ -121,13 +154,11 @@ export function MatchTable({ matches, day }: { matches: Match[]; day: string }) 
           <button className={by === "cargo" ? "on" : ""} aria-pressed={by === "cargo"} onClick={() => setBy("cargo")}>By cargo</button>
           <button className={by === "vessel" ? "on" : ""} aria-pressed={by === "vessel"} onClick={() => setBy("vessel")}>By vessel</button>
         </div>
-        <span className="muted small">
-          Size against quantity and tolerance, ballast from the open zone, and arrival against the laycan (±3 days). Rough on purpose, so no good option is lost.
-        </span>
         <button onClick={() => downloadXlsx([...groups.values()].flat(), COLUMNS, "Matches", `Mail AI matches ${day}.xlsx`)}>
           Export to Excel
         </button>
       </div>
+      <HowMatched />
       {[...groups.values()].map((ms) => (
         <section className="match-group" key={by === "cargo" ? ms[0].cargo.key : ms[0].vessel.key}>
           {by === "cargo" ? <CargoHead c={ms[0].cargo} n={ms.length} /> : <VesselHead v={ms[0].vessel} n={ms.length} />}
