@@ -358,6 +358,12 @@ tbody tr.sighting td:first-child { padding-left: var(--space-6); }
 .seg button:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
 .seg button:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; margin-left: -1px; }
 .seg button.on { background: var(--hull); border-color: var(--hull); color: var(--chart); }
+.how { margin: 0 0 var(--space-2); font: var(--text-small); color: var(--hull-muted); max-width: 760px; }
+.how summary { cursor: pointer; color: var(--signal-ink); font-weight: 500; width: fit-content; }
+.how p { margin: var(--space-2) 0 0; }
+.how dl { margin: var(--space-2) 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); }
+.how dt { color: var(--hull); font-weight: 600; }
+.how dd { margin: 0; }
 .match-group { margin-top: var(--space-6); }
 .match-group > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-4); align-items: baseline; margin-bottom: var(--space-2); }
 .match-group h3 { margin: 0; font: var(--text-heading); font-size: 17px; color: var(--hull); }
