@@ -1,9 +1,10 @@
 /**
  * Vessels to cargoes: a simple, explainable match on what a broker checks first.
  *   Size: the vessel's DWT against the cargo quantity with its tolerance (or, for a time charter, the size wanted).
- *   Ballast: roughly how many days the vessel needs to sail from its open zone to the load (or delivery) zone.
- *   Timing: open date + ballast, against the laycan, give or take 3 days. Arriving earlier or later is close,
- *   not out: the owner can slow down or wait, the charterer may extend the laycan.
+ *   Ballast: roughly how many days the vessel needs to sail from its open zone to the load (or delivery) zone,
+ *   with a strict limit by size: under 70K DWT at most 20 days, 70K and over at most 35.
+ *   Timing: open date + ballast, against the laycan. Arriving early is close (the owner can slow down or wait);
+ *   up to 3 days late is close; later than that is out.
  * Everything is approximate on purpose: it's better to show a few vessels too many than to lose a good one.
  * Each check fits, is close, fails, or can't be judged (something missing). A pair that fails any check
  * isn't a match; nor is one that can't be judged on more than one. Matches are ranked by how well they fit.
@@ -148,6 +149,12 @@ export function ballastDays(from: string, to: string): [number, number] | null {
   return d == null ? null : [Math.max(1, Math.round(d * 0.8)), Math.round(d * 1.2)];
 }
 
+/**
+ * The longest ballast worth it, in days: under 70K DWT 20, 70K and over 35 (bigger ships trade further).
+ * Strict, against the table's estimate (the middle of the range). Size not given: the larger limit, so nothing is lost.
+ */
+export const MAX_BALLAST = (dwt: number | null) => (dwt != null && dwt < 70 ? 20 : 35);
+
 function checkBallast(v: VesselView, c: CargoView, days: [number, number] | null): Check {
   const to = c.kind === "time_charter" ? "delivery" : "load";
   if (!v.zone || v.zone === UNKNOWN) return { verdict: "unknown", text: "Vessel's open zone unknown" };
@@ -155,9 +162,11 @@ function checkBallast(v: VesselView, c: CargoView, days: [number, number] | null
   if (!days) return { verdict: "unknown", text: `No sailing time for ${v.zone} to ${c.zone}` };
   const [lo, hi] = days;
   const text = v.zone === c.zone ? `Same zone, ~${lo}–${hi} days` : `${v.zone} to ${c.zone}, ~${lo}–${hi} days`;
+  const estimate = v.zone === c.zone ? 2 : sailingDays(v.zone, c.zone)!;
+  const max = MAX_BALLAST(v.dwt_k);
+  if (estimate > max) return { verdict: "no", text: `${text}: over ${max} days` };
   if (hi <= 10) return { verdict: "ok", text };
-  if (lo <= 25) return { verdict: "near", text: `${text} (long ballast)` };
-  return { verdict: "no", text: `${text}: too far` };
+  return { verdict: "near", text: `${text} (long ballast)` };
 }
 
 // ── Timing ──────────────────────────────────────────────────────────────
@@ -168,7 +177,7 @@ const fmt = (t: number) => `${new Date(t).getDate()} ${MON[new Date(t).getMonth(
 const fmtRange = ([a, b]: [number, number]) => (fmt(a) === fmt(b) ? fmt(a) : new Date(a).getMonth() === new Date(b).getMonth() ? `${new Date(a).getDate()}–${fmt(b)}` : `${fmt(a)}–${fmt(b)}`);
 const plural = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
 
-/** When the vessel could reach the load port (open date + ballast), against the laycan give or take 3 days. Outside it is close, never out. */
+/** When the vessel could reach the load port (open date + ballast), against the laycan give or take 3 days. Early is close, up to 3 days late is close, later is out. */
 function checkTiming(v: VesselView, c: CargoView, days: [number, number] | null): Check {
   const open = dateWindow(v.open_date, v.received);
   const laycan = dateWindow(c.laycan, c.received);
@@ -181,7 +190,7 @@ function checkTiming(v: VesselView, c: CargoView, days: [number, number] | null)
   if (arrive[1] >= ls && arrive[0] <= le) return { verdict: "ok", text: when };
   if (arrive[0] > le) {
     const late = Math.round((arrive[0] - le) / DAY);
-    return { verdict: "near", text: `${when}, ${plural(late)} after laycan${late > SLACK ? " (laycan would need extending)" : ""}` };
+    return late <= SLACK ? { verdict: "near", text: `${when}, ${plural(late)} after laycan` } : { verdict: "no", text: `${when}, ${plural(late)} after laycan` };
   }
   const early = Math.round((ls - arrive[1]) / DAY);
   return { verdict: "near", text: `${when}, ${plural(early)} before laycan${early > SLACK ? " (would slow down or wait)" : ""}` };

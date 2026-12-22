@@ -113,16 +113,17 @@ function HowMatched() {
         <dt>Ballast</dt>
         <dd>
           Roughly how long the vessel needs to sail from its open zone to the load or delivery zone: 0–4 days within a zone, more between
-          zones (West Africa to Brazil about 10–14 days). Up to 10 days fits, longer is a long ballast, over 25 days is left out.
+          zones (West Africa to Brazil about 10–14 days). Up to 10 days fits; longer is a long ballast. Strict limits by size: under
+          70K DWT, more than 20 days is left out; 70K DWT and over, more than 35 days.
         </dd>
         <dt>Timing</dt>
         <dd>
-          Open date plus ballast, against the laycan. Arriving within the laycan fits; earlier or later is close, as the owner can slow
-          down or the laycan may be extended.
+          Open date plus ballast, against the laycan. Arriving within the laycan fits. Arriving early is close, as the owner can slow
+          down or wait; up to 3 days late is close; any later is left out.
         </dd>
       </dl>
       <p>
-        A pair is left out if the size or ballast clearly doesn't work, or if more than one check can't be judged. The rest are listed
+        A pair is left out if the size, ballast or timing clearly doesn't work, or if more than one check can't be judged. The rest are listed
         best fit first, then shortest ballast. Zones and sailing times are approximate on purpose: it's better to show a few vessels too
         many than to miss a good one.
       </p>

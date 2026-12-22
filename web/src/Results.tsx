@@ -9,6 +9,9 @@ import { findMatches } from "./match";
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
+/** Matches is still being tested: on with `npm run dev` (or a build with VITE_MATCHES=1), left out of the live site (vite.config.ts). */
+declare const __MATCHES__: boolean;
+
 export function useCounts(emails: StoredEmail[]) {
   return useMemo(
     () => ({
@@ -25,13 +28,13 @@ export function Results({ emails, zoneProps, footer }: { emails: StoredEmail[]; 
   const counts = useCounts(emails);
   const { zonesReady, zoneVersion, rowZones } = zoneProps;
   const matches = useMemo(
-    () => (zonesReady && counts.vessels && counts.cargoes ? findMatches(vesselViews(emails, zoneProps), cargoViews(emails, zoneProps)) : []),
+    () => (__MATCHES__ && zonesReady && counts.vessels && counts.cargoes ? findMatches(vesselViews(emails, zoneProps), cargoViews(emails, zoneProps)) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [emails, zonesReady, zoneVersion, rowZones, counts.vessels, counts.cargoes], // zoneVersion: recompute after an override
   );
   if (counts.vessels + counts.cargoes === 0) return null;
-  // Matches need both: until there are vessels and cargoes, the tab isn't shown.
-  const tabs = counts.vessels && counts.cargoes ? (["vessels", "cargoes", "matches"] as const) : (["vessels", "cargoes"] as const);
+  // Matches need both: until there are vessels and cargoes (or with matching off), the tab isn't shown.
+  const tabs = __MATCHES__ && counts.vessels && counts.cargoes ? (["vessels", "cargoes", "matches"] as const) : (["vessels", "cargoes"] as const);
   const shown = tab === "matches" && tabs.length === 2 ? "vessels" : tab;
   const label = { vessels: "Vessels", cargoes: "Cargoes", matches: "Matches" };
   const count = { ...counts, matches: matches.length };
@@ -48,9 +51,9 @@ export function Results({ emails, zoneProps, footer }: { emails: StoredEmail[]; 
         <VesselTable emails={emails} day={day(new Date())} {...zoneProps} />
       ) : shown === "cargoes" ? (
         <CargoTable emails={emails} day={day(new Date())} {...zoneProps} />
-      ) : (
+      ) : __MATCHES__ ? (
         <MatchTable matches={matches} day={day(new Date())} />
-      )}
+      ) : null}
       {footer}
     </section>
   );

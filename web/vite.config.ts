@@ -9,6 +9,9 @@ const root = import.meta.dirname;
 export default defineConfig(({ command }) => ({
   base: command === "build" ? "/app/" : "/",
   plugins: [react()],
+  // Matches (vessels to cargoes) is still being tested: on in `npm run dev`, off in the live build unless VITE_MATCHES=1.
+  // A literal, so the live build drops the matching code entirely.
+  define: { __MATCHES__: JSON.stringify(command === "serve" || process.env.VITE_MATCHES === "1") },
   // The .msg reader (drag-in mode) decodes text with iconv-lite, which needs Node's Buffer: use the npm "buffer" package.
   resolve: { alias: { buffer: "buffer/" } },
   build: {
