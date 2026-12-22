@@ -2,7 +2,8 @@
  * Vessels to cargoes: a simple, explainable match on what a broker checks first.
  *   Size: the vessel's DWT against the cargo quantity with its tolerance (or, for a time charter, the size wanted).
  *   Ballast: roughly how many days the vessel needs to sail from its open zone to the load (or delivery) zone.
- *   Timing: open date + ballast, against the laycan, give or take 3 days.
+ *   Timing: open date + ballast, against the laycan, give or take 3 days. Arriving earlier is close, not out:
+ *   the owner can slow down or wait.
  * Everything is approximate on purpose: it's better to show a few vessels too many than to lose a good one.
  * Each check fits, is close, fails, or can't be judged (something missing). A pair that fails any check
  * isn't a match; nor is one that can't be judged on more than one. Matches are ranked by how well they fit.
@@ -167,7 +168,7 @@ const fmt = (t: number) => `${new Date(t).getDate()} ${MON[new Date(t).getMonth(
 const fmtRange = ([a, b]: [number, number]) => (fmt(a) === fmt(b) ? fmt(a) : new Date(a).getMonth() === new Date(b).getMonth() ? `${new Date(a).getDate()}–${fmt(b)}` : `${fmt(a)}–${fmt(b)}`);
 const plural = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
 
-/** When the vessel could reach the load port (open date + ballast), against the laycan give or take 3 days. */
+/** When the vessel could reach the load port (open date + ballast), against the laycan give or take 3 days. Early is always close. */
 function checkTiming(v: VesselView, c: CargoView, days: [number, number] | null): Check {
   const open = dateWindow(v.open_date, v.received);
   const laycan = dateWindow(c.laycan, c.received);
@@ -183,7 +184,7 @@ function checkTiming(v: VesselView, c: CargoView, days: [number, number] | null)
     return late <= SLACK ? { verdict: "near", text: `${when}, ${plural(late)} after laycan` } : { verdict: "no", text: `${when}, ${plural(late)} after laycan` };
   }
   const early = Math.round((ls - arrive[1]) / DAY);
-  return early <= SLACK ? { verdict: "near", text: `${when}, ${plural(early)} before laycan` } : { verdict: "no", text: `${when}, ${plural(early)} before laycan` };
+  return { verdict: "near", text: `${when}, ${plural(early)} before laycan${early > SLACK ? " (would slow down or wait)" : ""}` };
 }
 
 // ── Matching ────────────────────────────────────────────────────────────
