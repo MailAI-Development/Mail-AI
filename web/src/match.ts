@@ -1,8 +1,9 @@
 /**
- * Vessels to cargoes: a simple, explainable match on three things a broker checks first.
- *   Size: the vessel's DWT against the cargo quantity (or, for a time charter, the size of ship wanted).
- *   Date: the vessel's open date against the laycan.
- *   Area: the vessel's open zone against the load (or delivery) zone.
+ * Vessels to cargoes: a simple, explainable match on what a broker checks first.
+ *   Size: the vessel's DWT against the cargo quantity with its tolerance (or, for a time charter, the size wanted).
+ *   Ballast: roughly how many days the vessel needs to sail from its open zone to the load (or delivery) zone.
+ *   Timing: open date + ballast, against the laycan, give or take 3 days.
+ * Everything is approximate on purpose: it's better to show a few vessels too many than to lose a good one.
  * Each check fits, is close, fails, or can't be judged (something missing). A pair that fails any check
  * isn't a match; nor is one that can't be judged on more than one. Matches are ranked by how well they fit.
  */
@@ -14,16 +15,38 @@ import type { CargoView } from "./CargoTable";
 
 export type Verdict = "ok" | "near" | "no" | "unknown";
 export type Check = { verdict: Verdict; text: string };
-export type Match = { vessel: VesselView; cargo: CargoView; size: Check; date: Check; area: Check; score: number };
+export type Match = { vessel: VesselView; cargo: CargoView; size: Check; ballast: Check; timing: Check; ballastDays: [number, number] | null; score: number };
 
 const DAY = 864e5;
+const k = (n: number) => `${Math.round(n * 10) / 10}K`;
 
 // ── Size ────────────────────────────────────────────────────────────────
 
-/** Share of DWT a ship can load (the rest is bunkers, stores, constants). */
-const INTAKE = 0.95;
+/** The tolerance on a quantity: "10% MOLOO" or "+/-10%" both ways, "10% MORE" up only, "5% LESS" down only. */
+export function tolerance(t: string | null): { up: number; down: number } {
+  const m = t?.toUpperCase().match(/(\d+(?:\.\d+)?)\s*(?:%|PCT|PC)/);
+  if (!m) return { up: 0, down: 0 };
+  const p = Number(m[1]) / 100;
+  const u = t!.toUpperCase();
+  const both = /\+\s*\/\s*-|MOL|MORE\s+OR\s+LESS|MORE\/LESS/.test(u);
+  if (!both && /\bMORE\b/.test(u)) return { up: p, down: 0 };
+  if (!both && /\bLESS\b/.test(u)) return { up: 0, down: p };
+  return { up: p, down: p };
+}
 
-// Usual DWT ranges (thousands) of the size names used in cargo orders. Longer names first so SUPRAMAX isn't read as SUPRA + MAX.
+/**
+ * DWT (thousands) that suits a quantity: from the smallest cargo (less the tolerance) + 1.5K, to the largest
+ * (plus the tolerance) + 10K. "50,000 MT 10% MOLOO": 45K–55K of cargo, so 46.5K–65K DWT.
+ */
+export function dwtWindow(c: Pick<Cargo, "qty_min_k" | "qty_max_k" | "tolerance">): [number, number] | null {
+  const qMin = c.qty_min_k ?? c.qty_max_k;
+  const qMax = c.qty_max_k ?? c.qty_min_k;
+  if (qMin == null || qMax == null) return null;
+  const { up, down } = tolerance(c.tolerance);
+  return [qMin * (1 - down) + 1.5, qMax * (1 + up) + 10];
+}
+
+// Usual DWT ranges (thousands) of the size names used in cargo orders.
 const CLASSES: [RegExp, number, number][] = [
   [/^(HANDYSIZE|HANDY|HDY)$/, 25, 40],
   [/^(HANDYMAX|HMAX|HMX)$/, 40, 50],
@@ -35,6 +58,7 @@ const CLASSES: [RegExp, number, number][] = [
   [/^(MINI ?CAPE|LME)$/, 100, 120],
   [/^(CAPESIZE|CAPE)$/, 120, 210],
 ];
+// Longer names first so SUPRAMAX isn't read as SUPRA + MAX.
 const CLASS_RE = /\b(HANDYSIZE|HANDYMAX|HANDY|HDY|HMAX|HMX|SUPRAMAX|SUPRA|SMX|ULTRAMAX|ULTRA|UMX|KAMSARMAX|KMX|POST ?PANAMAX|PANAMAX|PMX|MINI ?CAPE|LME|CAPESIZE|CAPE)\b/g;
 
 /** DWT ranges (thousands) a "ship wanted" line allows: "SUPRAMAX / ULTRAMAX", "MAX 80K DWT", "50-64K DWT". Empty if it doesn't say. */
@@ -54,16 +78,13 @@ export function wantedSizes(wanted: string | null): [number, number][] {
 
 export function checkSize(dwt: number | null, c: Cargo): Check {
   if (dwt == null) return { verdict: "unknown", text: "Vessel size not given" };
-  const qMin = c.qty_min_k ?? c.qty_max_k;
-  const qMax = c.qty_max_k ?? c.qty_min_k;
-  if (qMin != null && qMax != null) {
-    const intake = Math.round(dwt * INTAKE);
-    const qty = qMin === qMax ? `${qMax}K` : `${qMin}–${qMax}K`;
-    const big = dwt > (qMax / INTAKE) * 1.3; // much more ship than cargo: usually not worth it
-    if (intake >= qMin && !big) return { verdict: "ok", text: `${dwt}K takes ${qty}` };
-    if (intake < qMin && intake >= qMin * 0.9) return { verdict: "near", text: `${dwt}K is a little small for ${qty}` };
-    if (big && dwt <= (qMax / INTAKE) * 1.6) return { verdict: "near", text: `${dwt}K is large for ${qty}` };
-    return { verdict: "no", text: intake < qMin ? `${dwt}K is too small for ${qty}` : `${dwt}K is too large for ${qty}` };
+  const w = dwtWindow(c);
+  if (w) {
+    const [lo, hi] = w;
+    const range = `${k(lo)}–${k(hi)}`;
+    if (dwt >= lo && dwt <= hi) return { verdict: "ok", text: `${dwt}K fits ${range}` };
+    if (dwt >= lo - 2 && dwt <= hi + 5) return { verdict: "near", text: `${dwt}K is just outside ${range}` };
+    return { verdict: "no", text: `${dwt}K is outside ${range}` };
   }
   const sizes = wantedSizes(c.vessel);
   if (!sizes.length) return { verdict: "unknown", text: "Size wanted not given" };
@@ -73,61 +94,114 @@ export function checkSize(dwt: number | null, c: Cargo): Check {
   return { verdict: "no", text: `${dwt}K doesn't fit ${wanted}` };
 }
 
-// ── Date ────────────────────────────────────────────────────────────────
+// ── Ballast ─────────────────────────────────────────────────────────────
 
-const days = (ms: number) => Math.round(ms / DAY);
+/**
+ * Rough sailing days (about 13 knots, ~310 nm a day) between neighbouring zones, centre to centre.
+ * Longer trips are the shortest path through these legs. Zones are big and uneven (two ports in one zone can be
+ * days apart, two in different zones next door), so this is a first approximation, to be replaced by port distances.
+ */
+const LEGS: [string, string, number][] = [
+  // Europe and the Med
+  ["CONTI", "BALTIC", 3], ["CONTI", "W.MED", 6], ["W.MED", "C.MED", 2], ["C.MED", "E.MED", 2], ["MED", "C.MED", 1],
+  ["MED", "W.MED", 2], ["MED", "E.MED", 2], ["E.MED", "CIS", 8], // CIS: the Caspian, via the Black Sea and the Volga-Don
+  // Suez, Indian Ocean, Asia
+  ["E.MED", "RED SEA", 4], ["RED SEA", "PG", 7], ["RED SEA", "EAFC", 7], ["RED SEA", "WCI", 8], ["PG", "WCI", 4],
+  ["WCI", "ECI", 5], ["EAFC", "WCI", 8], ["ECI", "SEAS", 5], ["SEAS", "RED SEA", 16], ["SEAS", "FE", 7],
+  ["SEAS", "AUS", 9], ["FE", "AUS", 13], ["FE", "USWC", 16],
+  // Africa
+  ["SAFC", "EAFC", 5], ["SAFC", "WAFC", 10], ["SAFC", "WCI", 13], ["SAFC", "SEAS", 16], ["SAFC", "AUS", 14],
+  ["WAFC", "W.MED", 9], ["WAFC", "CONTI", 12],
+  // The Americas
+  ["USWC", "WCCA", 6], ["WCCA", "WCSA", 7], ["WCCA", "CARRIBEAN", 2], ["CARRIBEAN", "USG", 4], ["USG", "USEC", 6],
+  ["CARRIBEAN", "USEC", 5], ["CARRIBEAN", "NCSA", 3], ["NCSA", "ECSA", 10], ["NCSA", "CONTI", 14],
+  ["USEC", "CONTI", 11], ["USEC", "W.MED", 10],
+  // Across the South Atlantic
+  ["ECSA", "WAFC", 12], ["ECSA", "SAFC", 12], ["ECSA", "CONTI", 17], ["ECSA", "W.MED", 15],
+];
+
+let shortest: Map<string, number> | null = null;
+function sailingDays(a: string, b: string): number | null {
+  if (!shortest) {
+    // Floyd–Warshall over ~25 zones, once.
+    const zones = [...new Set(LEGS.flatMap(([x, y]) => [x, y]))];
+    const d = new Map<string, number>();
+    const at = (x: string, y: string) => d.get(`${x}|${y}`) ?? Infinity;
+    zones.forEach((z) => d.set(`${z}|${z}`, 0));
+    for (const [x, y, n] of LEGS) {
+      d.set(`${x}|${y}`, Math.min(at(x, y), n));
+      d.set(`${y}|${x}`, Math.min(at(y, x), n));
+    }
+    for (const m of zones) for (const x of zones) for (const y of zones) if (at(x, m) + at(m, y) < at(x, y)) d.set(`${x}|${y}`, at(x, m) + at(m, y));
+    shortest = d;
+  }
+  const n = shortest.get(`${a}|${b}`);
+  return n == null || n === Infinity ? null : n;
+}
+
+/** Days to sail from one zone to another, as a range: 0–4 within a zone, ±20% between zones. null if a zone is unknown. */
+export function ballastDays(from: string, to: string): [number, number] | null {
+  if (!from || !to || from === UNKNOWN || to === UNKNOWN) return null;
+  if (from === to) return [0, 4];
+  const d = sailingDays(from, to);
+  return d == null ? null : [Math.max(1, Math.round(d * 0.8)), Math.round(d * 1.2)];
+}
+
+function checkBallast(v: VesselView, c: CargoView, days: [number, number] | null): Check {
+  const to = c.kind === "time_charter" ? "delivery" : "load";
+  if (!v.zone || v.zone === UNKNOWN) return { verdict: "unknown", text: "Vessel's open zone unknown" };
+  if (!c.zone || c.zone === UNKNOWN) return { verdict: "unknown", text: `${to === "load" ? "Load" : "Delivery"} zone unknown` };
+  if (!days) return { verdict: "unknown", text: `No sailing time for ${v.zone} to ${c.zone}` };
+  const [lo, hi] = days;
+  const text = v.zone === c.zone ? `Same zone, ~${lo}–${hi} days` : `${v.zone} to ${c.zone}, ~${lo}–${hi} days`;
+  if (hi <= 10) return { verdict: "ok", text };
+  if (lo <= 25) return { verdict: "near", text: `${text} (long ballast)` };
+  return { verdict: "no", text: `${text}: too far` };
+}
+
+// ── Timing ──────────────────────────────────────────────────────────────
+
+const SLACK = 3; // days either side of the laycan that still count
+const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const fmt = (t: number) => `${new Date(t).getDate()} ${MON[new Date(t).getMonth()]}`;
+const fmtRange = ([a, b]: [number, number]) => (fmt(a) === fmt(b) ? fmt(a) : new Date(a).getMonth() === new Date(b).getMonth() ? `${new Date(a).getDate()}–${fmt(b)}` : `${fmt(a)}–${fmt(b)}`);
 const plural = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
 
-/** The vessel should open by the end of the laycan, and not long before it starts (it would sit idle). */
-export function checkDate(v: VesselView, c: CargoView): Check {
+/** When the vessel could reach the load port (open date + ballast), against the laycan give or take 3 days. */
+function checkTiming(v: VesselView, c: CargoView, days: [number, number] | null): Check {
   const open = dateWindow(v.open_date, v.received);
   const laycan = dateWindow(c.laycan, c.received);
   if (!open) return { verdict: "unknown", text: "Open date not given" };
   if (!laycan) return { verdict: "unknown", text: "Laycan not given" };
-  const [os] = open;
+  const [lo, hi] = days ?? [0, 10]; // zone unknown: allow up to 10 days
+  const arrive: [number, number] = [open[0] + lo * DAY, open[1] + hi * DAY];
   const [ls, le] = laycan;
-  const late = days(os - le);
-  const early = days(ls - os);
-  if (late > 0) return late <= 3 ? { verdict: "near", text: `Opens ${plural(late)} after laycan` } : { verdict: "no", text: `Opens ${plural(late)} after laycan` };
-  if (early > 10) return early <= 21 ? { verdict: "near", text: `Opens ${plural(early)} before laycan` } : { verdict: "no", text: `Opens ${plural(early)} before laycan` };
-  return { verdict: "ok", text: early > 0 ? `Opens ${plural(early)} before laycan` : "Opens within laycan" };
-}
-
-// ── Area ────────────────────────────────────────────────────────────────
-
-// Zones a ship can ballast between in a few days. Kept short on purpose: anything else is "a different area".
-const NEAR: [string, string][] = [
-  ["BALTIC", "CONTI"], ["W.MED", "C.MED"], ["C.MED", "E.MED"], ["MED", "W.MED"], ["MED", "C.MED"], ["MED", "E.MED"],
-  ["E.MED", "CIS"], ["E.MED", "RED SEA"], ["RED SEA", "PG"], ["PG", "WCI"], ["WCI", "ECI"], ["ECI", "SEAS"],
-  ["SEAS", "FE"], ["SEAS", "AUS"], ["USG", "USEC"], ["USG", "CARRIBEAN"], ["USEC", "CARRIBEAN"], ["CARRIBEAN", "NCSA"],
-  ["NCSA", "ECSA"], ["USWC", "WCCA"], ["WCCA", "WCSA"], ["SAFC", "EAFC"], ["SAFC", "WAFC"], ["EAFC", "RED SEA"],
-];
-const near = (a: string, b: string) => NEAR.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
-
-export function checkArea(v: VesselView, c: CargoView): Check {
-  const tc = c.kind === "time_charter";
-  if (!v.zone || v.zone === UNKNOWN) return { verdict: "unknown", text: "Vessel's open zone unknown" };
-  if (!c.zone || c.zone === UNKNOWN) return { verdict: "unknown", text: tc ? "Delivery zone unknown" : "Load zone unknown" };
-  if (v.zone === c.zone) return { verdict: "ok", text: `Both ${v.zone}` };
-  if (near(v.zone, c.zone)) return { verdict: "near", text: `${v.zone}, next to ${c.zone}` };
-  return { verdict: "no", text: `${v.zone}, not ${c.zone}` };
+  const when = `Arrives ~${fmtRange(arrive)}${days ? "" : " (assuming ≤10 days' ballast)"}`;
+  if (arrive[1] >= ls && arrive[0] <= le) return { verdict: "ok", text: when };
+  if (arrive[0] > le) {
+    const late = Math.round((arrive[0] - le) / DAY);
+    return late <= SLACK ? { verdict: "near", text: `${when}, ${plural(late)} after laycan` } : { verdict: "no", text: `${when}, ${plural(late)} after laycan` };
+  }
+  const early = Math.round((ls - arrive[1]) / DAY);
+  return early <= SLACK ? { verdict: "near", text: `${when}, ${plural(early)} before laycan` } : { verdict: "no", text: `${when}, ${plural(early)} before laycan` };
 }
 
 // ── Matching ────────────────────────────────────────────────────────────
 
 const POINTS: Record<Verdict, number> = { ok: 2, near: 1, unknown: 0, no: -99 };
 
-/** Every vessel–cargo pair that could work, best first. */
+/** Every vessel–cargo pair that could work, best first (then the shortest ballast). */
 export function findMatches(vessels: VesselView[], cargoes: CargoView[]): Match[] {
   const out: Match[] = [];
   for (const cargo of cargoes)
     for (const vessel of vessels) {
+      const days = ballastDays(vessel.zone, cargo.zone);
       const size = checkSize(vessel.dwt_k, cargo);
-      const date = checkDate(vessel, cargo);
-      const area = checkArea(vessel, cargo);
-      const checks = [size, date, area];
-      if (checks.some((k) => k.verdict === "no") || checks.filter((k) => k.verdict === "unknown").length > 1) continue;
-      out.push({ vessel, cargo, size, date, area, score: checks.reduce((n, k) => n + POINTS[k.verdict], 0) });
+      const ballast = checkBallast(vessel, cargo, days);
+      const timing = checkTiming(vessel, cargo, days);
+      const checks = [size, ballast, timing];
+      if (checks.some((c) => c.verdict === "no") || checks.filter((c) => c.verdict === "unknown").length > 1) continue;
+      out.push({ vessel, cargo, size, ballast, timing, ballastDays: days, score: checks.reduce((n, c) => n + POINTS[c.verdict], 0) });
     }
-  return out.sort((a, b) => b.score - a.score);
+  return out.sort((a, b) => b.score - a.score || (a.ballastDays?.[0] ?? 99) - (b.ballastDays?.[0] ?? 99));
 }

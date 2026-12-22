@@ -358,9 +358,11 @@ tbody tr.sighting td:first-child { padding-left: var(--space-6); }
 .seg button:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
 .seg button:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; margin-left: -1px; }
 .seg button.on { background: var(--hull); border-color: var(--hull); color: var(--chart); }
-table.matches tr.group td { background: var(--chart-sunk); height: 36px; }
-table.matches tr.group .count { float: right; font: var(--text-small); }
-table.matches tr:not(.group) td:first-child { padding-left: var(--space-6); }
+.match-group { margin-top: var(--space-6); }
+.match-group > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-4); align-items: baseline; margin-bottom: var(--space-2); }
+.match-group h3 { margin: 0; font: var(--text-heading); font-size: 17px; color: var(--hull); }
+.match-group > header p { grid-column: 1; margin: 2px 0 0; }
+.match-group > header .count { grid-column: 2; grid-row: 1; font: var(--text-small); }
 .fit { font: var(--text-small); white-space: nowrap; }
 .fit > span { display: inline-block; width: 1em; text-align: center; font-weight: 600; }
 .fit.ok { color: var(--state-ok); }
