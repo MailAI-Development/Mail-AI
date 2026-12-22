@@ -49,7 +49,7 @@ export function Results({ emails, zoneProps, footer }: { emails: StoredEmail[]; 
       ) : shown === "cargoes" ? (
         <CargoTable emails={emails} day={day(new Date())} {...zoneProps} />
       ) : (
-        <MatchTable matches={matches} />
+        <MatchTable matches={matches} day={day(new Date())} />
       )}
       {footer}
     </section>
