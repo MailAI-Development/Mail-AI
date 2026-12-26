@@ -1,6 +1,6 @@
 /**
- * Mail AI API (Cloudflare Worker), reached at https://mailai.uk/v2/* (Netlify forwards it, see website/_redirects).
- * Holds the OpenAI key server-side; the web app at mailai.uk/app is its only client.
+ * Mail AI API (Cloudflare Worker), reached at https://mailai.uk/v2/*. The same Worker serves the website and the web app
+ * (website/, static assets: see wrangler.toml); only the API paths run this code. Holds the OpenAI key server-side.
  *
  *   POST /v2/extract   Authorization: Bearer <Microsoft ID token>  (web app)  or X-App-Token (eval scripts)
  *                      body {"subject", "body"} -> {"vessels": [...], "cargoes": [...]}; prompt, schema and cleanup in extract.js
@@ -185,8 +185,11 @@ async function runExtraction(env, text) {
 // Visitors are counted by a hash of IP + day + server secret; the IP itself is never stored.
 const TRY_MAX_CHARS = 8000;
 async function tryKey(request, env, day) {
-  // Netlify forwards the visitor's IP in x-nf-client-connection-ip; direct calls have cf-connecting-ip.
-  const ip = request.headers.get("x-nf-client-connection-ip") || request.headers.get("cf-connecting-ip") || "unknown";
+  // Served by Cloudflare directly, cf-connecting-ip is the visitor. Proxied by Netlify (TRUST_NETLIFY_IP = "1", only until
+  // mailai.uk's DNS moves), the visitor is in x-nf-client-connection-ip instead; anyone could send that header, so it's
+  // ignored otherwise.
+  const viaNetlify = env.TRUST_NETLIFY_IP === "1" && request.headers.get("x-nf-client-connection-ip");
+  const ip = viaNetlify || request.headers.get("cf-connecting-ip") || "unknown";
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${ip}|${day}|${env.MAILAI_APP_SECRET || ""}`));
   return [...new Uint8Array(digest)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -331,9 +334,37 @@ ${trimBody(body.body)}`;
   }
 }
 
+// Static files under /media (the demo video) with byte ranges: Safari won't play a video without them, and the
+// static asset server always sends the whole file.
+async function serveMedia(request, env) {
+  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range") || "");
+  const plain = new Request(request.url, { method: request.method === "HEAD" ? "HEAD" : "GET" });
+  const res = await env.ASSETS.fetch(plain);
+  const headers = new Headers(res.headers);
+  headers.set("Accept-Ranges", "bytes");
+  if (!range || !res.ok || request.method === "HEAD") return new Response(res.body, { status: res.status, headers });
+  const buf = await res.arrayBuffer();
+  const size = buf.byteLength;
+  let start = range[1] === "" ? size - Number(range[2]) : Number(range[1]);
+  let end = range[1] === "" || range[2] === "" ? size - 1 : Math.min(Number(range[2]), size - 1);
+  if (!(start >= 0) || start > end || start >= size) {
+    headers.set("Content-Range", `bytes */${size}`);
+    return new Response(null, { status: 416, headers });
+  }
+  headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
+  headers.set("Content-Length", String(end - start + 1));
+  headers.delete("ETag"); // a part, not the whole file
+  return new Response(buf.slice(start, end + 1), { status: 206, headers });
+}
+
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url);
+    const { pathname } = url;
+
+    // www.mailai.uk -> mailai.uk (Microsoft sign-in only knows mailai.uk).
+    if (url.hostname === "www.mailai.uk") return Response.redirect(`https://mailai.uk${pathname}${url.search}`, 301);
+    if (pathname.startsWith("/media/") && env.ASSETS) return serveMedia(request, env);
 
     if (request.method === "GET" && (pathname === "/health" || pathname === "/v1/health")) {
       return json(200, { ok: true });
@@ -364,6 +395,8 @@ export default {
       if (request.method !== "POST") return json(405, { detail: "Method not allowed" });
       return handleKofi(request, env);
     }
+    // Anything else is the website (static files; 404.html when there's no such file).
+    if (env.ASSETS && !/^\/(v1|v2|kofi|stripe)\//.test(pathname)) return env.ASSETS.fetch(request);
     return json(404, { detail: "Not found" });
   },
 };
