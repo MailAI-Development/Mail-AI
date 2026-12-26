@@ -359,8 +359,11 @@ async function serveMedia(request, env) {
 
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url);
+    const { pathname } = url;
 
+    // www.mailai.uk -> mailai.uk (Microsoft sign-in only knows mailai.uk).
+    if (url.hostname === "www.mailai.uk") return Response.redirect(`https://mailai.uk${pathname}${url.search}`, 301);
     if (pathname.startsWith("/media/") && env.ASSETS) return serveMedia(request, env);
 
     if (request.method === "GET" && (pathname === "/health" || pathname === "/v1/health")) {
@@ -392,6 +395,8 @@ export default {
       if (request.method !== "POST") return json(405, { detail: "Method not allowed" });
       return handleKofi(request, env);
     }
+    // Anything else is the website (static files; 404.html when there's no such file).
+    if (env.ASSETS && !/^\/(v1|v2|kofi|stripe)\//.test(pathname)) return env.ASSETS.fetch(request);
     return json(404, { detail: "Not found" });
   },
 };
