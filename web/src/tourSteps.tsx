@@ -39,32 +39,32 @@ export function tableSteps({ ready = () => {}, sample = false }: { ready?: () =>
       target: ".results > .tabs",
       before: on("Vessels"),
       title: "Vessels and cargoes",
-      body: <p>Every email becomes rows: open vessels on one tab, cargo orders (time charters marked TC) on the other. A ship in several emails is one row, with its latest position.</p>,
+      body: <p>Every email becomes rows: <b>open vessels</b> on one tab, <b>cargo orders</b> (time charters marked TC) on the other. A ship in several emails is <b>one row</b>, with its latest position.</p>,
     },
     {
       target: ".results tbody tr:first-child",
       before: on("Vessels"),
       title: "Working the list",
-      body: <p>Click a heading to sort, and drag headings to reorder columns. Pin rows you're working to keep them on top, and click a zone to correct it; Mail AI remembers.</p>,
+      body: <p>Click a heading to <b>sort</b>, and drag headings to <b>reorder columns</b>. <b>Pin</b> rows you're working to keep them on top, and click a zone to <b>correct it</b>; Mail AI remembers.</p>,
     },
     {
       target: ".results-bar",
       before: on("Vessels"),
       title: "Search, filter, export",
-      body: <p>Search by vessel, port or sender, filter by zone with the chips below, and export what you see to Excel.</p>,
+      body: <p><b>Search</b> by vessel, port or sender, <b>filter by zone</b> with the chips below, and <b>export to Excel</b> what you see.</p>,
     },
     // Matches (left out of the live site while it's being tested: these steps then find nothing and are skipped).
     {
       target: ".track-picker",
       before: on("Matches", pickerOpen),
       title: "Matches: choose what to track",
-      body: <p>Track cargoes to find vessels for them, or vessels to find cargoes: tick them one by one, or track a group, like every Supramax cargo in ECSA.</p>,
+      body: <p>Track <b>cargoes</b> to find vessels for them, or <b>vessels</b> to find cargoes: tick them <b>one by one</b>, or track <b>a group</b>, like every Supramax cargo in ECSA.</p>,
     },
     {
       target: ".tracking-body",
       before: on("Matches", ...trackSampleCargoes),
       title: "Tracking and alerts",
-      body: <p>Mail AI matches what you track again whenever emails arrive. Choose which matches alert you, and turn on desktop alerts if you like.</p>,
+      body: <p>Mail AI matches what you track <b>again whenever emails arrive</b>. Choose which matches <b>alert you</b>, and turn on <b>desktop alerts</b> if you like.</p>,
     },
     {
       target: "table.matches",
@@ -72,8 +72,8 @@ export function tableSteps({ ready = () => {}, sample = false }: { ready?: () =>
       title: "Ranked matches",
       body: (
         <p>
-          Rated Best fit, Strong, Good or Possible, with size, ballast and timing each marked ✓ fits, ~ close or ? not known. Search, filter by rating and export
-          above; "How are matches found?" has the rules.
+          Rated <b>Best fit</b>, <b>Strong</b>, <b>Good</b> or <b>Possible</b>, with <b>size, ballast and timing</b> each marked ✓ fits, ~ close or ? not known.
+          Search, filter by rating and export above; "How are matches found?" has the rules.
         </p>
       ),
     },

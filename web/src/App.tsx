@@ -329,21 +329,21 @@ function Workspace({ accountId }: { accountId: string }) {
       title: "Choose what to read",
       body: (
         <p>
-          Pick the folder your lists arrive in and a From–To date range (both days included), then Extract. Other emails are skipped and don't count towards your
-          daily limit, shown on the right.
+          Pick the <b>folder</b> your lists arrive in and a <b>From–To date range</b> (both days included), then <b>Extract</b>. Other emails are skipped and{" "}
+          <b>don't count</b> towards your daily limit, shown on the right.
         </p>
       ),
     },
     {
       target: ".controls button.listen",
       title: "Listen for new emails",
-      body: <p>Leave the tab open and Mail AI checks the folder every minute, even in the background, highlighting new rows as they arrive.</p>,
+      body: <p>Leave the tab open and Mail AI checks the folder <b>every minute</b>, even in the background, <b>highlighting new rows</b> as they arrive.</p>,
     },
     ...tableSteps(),
     {
       target: ".db-line",
       title: "Saved in this browser",
-      body: <p>Results stay in this browser only, never on our servers. Choose how long to keep them, or clear them.</p>,
+      body: <p>Results stay <b>in this browser only</b>, never on our servers. Choose <b>how long to keep them</b>, or clear them.</p>,
     },
   ];
   const { tour, start: startTour } = useTour("workspace", tourSteps, !!folders && !!store);

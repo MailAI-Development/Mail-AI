@@ -186,8 +186,8 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
       title: "Bring your emails in",
       body: (
         <p>
-          Drop .msg or .eml files, or drag from classic Outlook. On new Outlook, open an email, press <kbd>Ctrl</kbd>+<kbd>A</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd>,
-          then <kbd>Ctrl</kbd>+<kbd>V</kbd> here. {allowance?.limit ?? 20} free a day; other emails don't count.
+          <b>Drop .msg or .eml files</b>, or drag from classic Outlook. On <b>new Outlook</b>, open an email, press <kbd>Ctrl</kbd>+<kbd>A</kbd>,{" "}
+          <kbd>Ctrl</kbd>+<kbd>C</kbd>, then <kbd>Ctrl</kbd>+<kbd>V</kbd> here. <b>{allowance?.limit ?? 20} free a day</b>; other emails don't count.
         </p>
       ),
     },
@@ -195,7 +195,7 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
     {
       target: ".bar .who .link",
       title: "Want it automatic?",
-      body: <p>Sign in with Microsoft and Mail AI reads your inbox itself, as emails arrive. Free for 7 days, no card.</p>,
+      body: <p><b>Sign in with Microsoft</b> and Mail AI reads your inbox itself, as emails arrive. <b>Free for 7 days</b>, no card.</p>,
     },
   ];
   const { tour, start: startTour } = useTour("guest", steps, !!store);
