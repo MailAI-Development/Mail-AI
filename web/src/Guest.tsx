@@ -184,28 +184,18 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
     {
       target: ".drop",
       title: "Bring your emails in",
-      body: <p>Drop saved <b>.msg</b> or <b>.eml</b> files here, several at once if you like, or drag emails straight from classic Outlook.</p>,
-    },
-    {
-      target: ".drop > p",
-      title: "On new Outlook? Copy and paste",
       body: (
         <p>
-          Open a position list or cargo order, press <kbd>Ctrl</kbd>+<kbd>A</kbd> then <kbd>Ctrl</kbd>+<kbd>C</kbd>, and press <kbd>Ctrl</kbd>+<kbd>V</kbd> anywhere on
-          this page.
+          Drop .msg or .eml files, or drag from classic Outlook. On new Outlook, open an email, press <kbd>Ctrl</kbd>+<kbd>A</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd>,
+          then <kbd>Ctrl</kbd>+<kbd>V</kbd> here. {allowance?.limit ?? 20} free a day; other emails don't count.
         </p>
       ),
-    },
-    {
-      target: ".drop-actions .badge",
-      title: "Free, no sign-in",
-      body: <p>You get {allowance?.limit ?? 20} free emails a day. Emails that aren't position lists or cargo orders are skipped and don't count.</p>,
     },
     ...tableSteps({ ready: ensureTables, sample: true }),
     {
       target: ".bar .who .link",
       title: "Want it automatic?",
-      body: <p>Sign in with Microsoft and Mail AI reads your inbox itself and keeps these tables up to date as emails arrive. Free for 7 days, no card.</p>,
+      body: <p>Sign in with Microsoft and Mail AI reads your inbox itself, as emails arrive. Free for 7 days, no card.</p>,
     },
   ];
   const { tour, start: startTour } = useTour("guest", steps, !!store);

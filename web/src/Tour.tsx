@@ -49,7 +49,7 @@ export function useTour(id: string, steps: TourStep[], ready = true) {
     mode === "offer" ? (
       <div className="tour-offer" role="dialog" aria-label="Walkthrough">
         <p>
-          <b>New here?</b> Take a 30-second tour of how it works.
+          <b>New here?</b> Take a quick tour of how it works.
         </p>
         <div className="tour-actions">
           <button className="link" onClick={() => finish("skipped")}>No thanks</button>
