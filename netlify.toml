@@ -6,15 +6,29 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# MSAL redirect bridge: must never be cached (Microsoft guidance).
-[[headers]]
-  for = "/app/redirect.html"
-  [headers.values]
-    Cache-Control = "no-store"
+# Headers: website/_headers (shared with Cloudflare, which is replacing Netlify).
 
-[[headers]]
-  for = "/app/*"
-  [headers.values]
-    X-Content-Type-Options = "nosniff"
-    Referrer-Policy = "strict-origin-when-cross-origin"
-    X-Frame-Options = "DENY"
+# Until mailai.uk's DNS moves to Cloudflare: forward the API to the Worker (Cloudflare can't read these rules in _redirects).
+[[redirects]]
+  from = "/v1/*"
+  to = "https://mailai-proxy.kelvinai.workers.dev/v1/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/v2/*"
+  to = "https://mailai-proxy.kelvinai.workers.dev/v2/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/kofi/*"
+  to = "https://mailai-proxy.kelvinai.workers.dev/kofi/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/stripe/*"
+  to = "https://mailai-proxy.kelvinai.workers.dev/stripe/:splat"
+  status = 200
+  force = true

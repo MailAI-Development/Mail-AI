@@ -5,10 +5,23 @@ name = "mailai-proxy"
 main = "worker.js"
 compatibility_date = "2026-11-01"
 
+# The website (website/, with the web app built into website/app/) is served by this Worker too, at mailai.uk.
+# `npx wrangler deploy` builds the web app first. Only the API paths below run the Worker code; everything else
+# is a static file (website/_headers and website/_redirects apply to those).
+[build]
+command = "npm --prefix ../web run build"
+
+[assets]
+directory = "../website"
+binding = "ASSETS"                # lets worker.js read files (the /media byte ranges)
+run_worker_first = ["/v1/*", "/v2/*", "/kofi/*", "/stripe/*", "/health", "/media/*"]  # /media: byte ranges for the video (worker.js)
+not_found_handling = "404-page"   # website/404.html
+
 [vars]
 OPENAI_MODEL_V2 = "gpt-6-luna"   # v2 (web app)
 OPENAI_REASONING_V2 = "none"     # Luna with no thinking: same accuracy on the evals, ~2 s, ~$0.0004 an email
 MAX_INPUT_CHARS = "40000"
+TRUST_NETLIFY_IP = "1"           # while mailai.uk is still on Netlify: its x-nf-client-connection-ip header is the visitor. Set "0" once DNS is on Cloudflare.
 TRY_PER_VISITOR = "5"            # homepage "Try it" box (POST /v2/try): tries per visitor per day
 TRY_PER_DAY = "300"              # ...and in total per day (~$0.12 a day at most)
 GUEST_PER_VISITOR = "20"         # web app without signing in (/v2/guest): emails per visitor per day

@@ -1,9 +1,5 @@
-# Forward extraction API calls from the app (https://mailai.uk/v1/...) to the proxy.
-# To move the proxy, change the host below and redeploy the site — no app rebuild needed.
-/v1/*  https://mailai-proxy.kelvinai.workers.dev/v1/:splat  200!
-/v2/*  https://mailai-proxy.kelvinai.workers.dev/v2/:splat  200!
-/kofi/*  https://mailai-proxy.kelvinai.workers.dev/kofi/:splat  200!
-/stripe/*  https://mailai-proxy.kelvinai.workers.dev/stripe/:splat  200!
+# Redirects for the static site (Cloudflare Workers assets; Netlify reads this too).
+# The API paths (/v1, /v2, /kofi, /stripe) are the Worker itself on Cloudflare; on Netlify they are proxied (netlify.toml).
 
 # Old desktop download pages (removed): send people to the home page.
 /download.html  /  301
