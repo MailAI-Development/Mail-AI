@@ -176,6 +176,8 @@ const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT
 const fmt = (t: number) => `${new Date(t).getDate()} ${MON[new Date(t).getMonth()]}`;
 const fmtRange = ([a, b]: [number, number]) => (fmt(a) === fmt(b) ? fmt(a) : new Date(a).getMonth() === new Date(b).getMonth() ? `${new Date(a).getDate()}–${fmt(b)}` : `${fmt(a)}–${fmt(b)}`);
 const plural = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
+/** "1 day", "1–3 days": how far outside the laycan, from the best to the worst case of the arrival window. */
+const daysRange = (a: number, b: number) => (a === b ? plural(a) : `${a}–${b} days`);
 
 /** When the vessel could reach the load port (open date + ballast), against the laycan give or take 3 days. Early is close, up to 3 days late is close, later is out. */
 function checkTiming(v: VesselView, c: CargoView, days: [number, number] | null): Check {
@@ -188,23 +190,36 @@ function checkTiming(v: VesselView, c: CargoView, days: [number, number] | null)
   const [ls, le] = laycan;
   const when = `Arrives ~${fmtRange(arrive)}${days ? "" : " (assuming ≤10 days' ballast)"}`;
   if (arrive[1] >= ls && arrive[0] <= le) return { verdict: "ok", text: when };
+  // Outside the laycan: the verdict goes by the best case (the nearest end of the arrival window), the text gives both.
   if (arrive[0] > le) {
     const late = Math.round((arrive[0] - le) / DAY);
-    return late <= SLACK ? { verdict: "near", text: `${when}, ${plural(late)} after laycan` } : { verdict: "no", text: `${when}, ${plural(late)} after laycan` };
+    const text = `${when}, ${daysRange(late, Math.round((arrive[1] - le) / DAY))} after laycan`;
+    return { verdict: late <= SLACK ? "near" : "no", text };
   }
   const early = Math.round((ls - arrive[1]) / DAY);
-  return { verdict: "near", text: `${when}, ${plural(early)} before laycan${early > SLACK ? " (would slow down or wait)" : ""}` };
+  const text = `${when}, ${daysRange(early, Math.round((ls - arrive[0]) / DAY))} before laycan`;
+  return { verdict: "near", text: `${text}${early > SLACK ? " (would slow down or wait)" : ""}` };
 }
 
 // ── Matching ────────────────────────────────────────────────────────────
 
 const POINTS: Record<Verdict, number> = { ok: 2, near: 1, unknown: 0, no: -99 };
+export const MAX_SCORE = 6;
 
-/** Every vessel–cargo pair that could work, best first (then the shortest ballast). */
-export function findMatches(vessels: VesselView[], cargoes: CargoView[]): Match[] {
+/** How suitable a match is, from its score (2 a check that fits, 1 one that's close, 0 one that can't be judged; 6 at most). */
+export function suitability(score: number): { label: string; tier: "best" | "strong" | "good" | "possible" } {
+  if (score >= 6) return { label: "Best fit", tier: "best" };
+  if (score === 5) return { label: "Strong", tier: "strong" };
+  if (score === 4) return { label: "Good", tier: "good" };
+  return { label: "Possible", tier: "possible" };
+}
+
+/** Every vessel–cargo pair that could work, best first (then the shortest ballast). `include`: only these pairs (e.g. tracked ones). */
+export function findMatches(vessels: VesselView[], cargoes: CargoView[], include?: (v: VesselView, c: CargoView) => boolean): Match[] {
   const out: Match[] = [];
   for (const cargo of cargoes)
     for (const vessel of vessels) {
+      if (include && !include(vessel, cargo)) continue;
       const days = ballastDays(vessel.zone, cargo.zone);
       const size = checkSize(vessel.dwt_k, cargo);
       const ballast = checkBallast(vessel, cargo, days);

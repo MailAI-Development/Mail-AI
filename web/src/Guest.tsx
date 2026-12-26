@@ -43,6 +43,8 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
     guestAllowance().then(setAllowance).catch(() => {});
     // /app/?try&sample opens straight onto the sample list.
     if (new URLSearchParams(window.location.search).has("sample")) setDemo(sample());
+    // Dev only: /?try&test loads the bigger test set for Matches.
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).has("test")) import("./testdata").then((m) => setDemo(m.testData()));
     VesselStore.open("guest")
       .then(async (s) => (setEmails(await s.all()), setStore(s)))
       .catch(() => setStore(null));
@@ -159,6 +161,14 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
     requestAnimationFrame(() => demoNotice.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
 
+  /** Dev only: the bigger test set (testdata.ts), loaded on demand so it's never in the live build. */
+  async function showTestData() {
+    const { testData } = await import("./testdata");
+    setDemo(testData());
+    setRefOnly(null);
+    requestAnimationFrame(() => demoNotice.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
   async function clearAll() {
     if (!store) return;
     await store.clear();
@@ -187,6 +197,7 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
         <div className="drop-actions">
           <button className="primary" onClick={() => fileInput.current?.click()} disabled={!store}>Choose files</button>
           <button onClick={showSample}>Try a sample list</button>
+          {import.meta.env.DEV && <button onClick={showTestData}>Load test data (dev)</button>}
           <input ref={fileInput} type="file" accept={ACCEPT} multiple hidden onChange={(e) => (e.target.files && addFiles(e.target.files), (e.target.value = ""))} />
           {allowance && (
             <span className={out ? "badge off" : "badge"} title="Emails that aren't position lists or cargo orders are skipped and don't count.">
@@ -251,7 +262,7 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
         <div className="notice sample" ref={demoNotice}>
           <div>
             <p>
-              Here's a sample extraction of three made-up broker emails below.
+              Here's a sample extraction of {demo.raw.length === 3 ? "three" : demo.raw.length} made-up broker emails below.
             </p>
             <details>
               <summary>See the emails it read</summary>
@@ -272,7 +283,7 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
         zoneProps={zoneProps}
         footer={
           demo ? (
-            <p className="db-line muted small">Sample data, not saved.</p>
+            null
           ) : (
             <p className="db-line muted small">
               Saved in this browser only.

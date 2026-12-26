@@ -81,7 +81,7 @@ function SignedOut({ onTry }: { onTry: () => void }) {
       <h1 className="title">Welcome to Mail AI</h1>
       <p className="lede">Start getting vessel positions out of your inbox.</p>
       <button className="primary big" onClick={() => signIn()}>Sign in with Microsoft</button>
-      <button className="link try-guest" onClick={onTry}>Or try it without signing in: drop in a few emails</button>
+      <button className="link try-guest" onClick={onTry}>Try without signing in</button>
       <p className="small muted about"><a href="https://mailai.uk/">What is Mail AI?</a></p>
     </main>
   );
