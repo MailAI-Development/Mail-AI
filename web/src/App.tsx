@@ -13,6 +13,7 @@ import type { ZoneProps } from "./table";
 import { ClearButton, Results, useCounts } from "./Results";
 import { Guest } from "./Guest";
 import { useTour, type TourStep } from "./Tour";
+import { tableSteps } from "./tourSteps";
 
 type Progress = { checked: number; known: number; relevant: number; done: number; found: number; cargoes: number; failed: { subject: string; error: string }[]; signIn: boolean };
 
@@ -324,34 +325,55 @@ function Workspace({ accountId }: { accountId: string }) {
   // First visit: an optional walkthrough of the controls (table steps are skipped until there are rows).
   const tourSteps: TourStep[] = [
     {
-      target: ".controls label",
-      title: "Pick the folder your lists arrive in",
-      body: <p>Usually your Inbox, or a folder your position lists and cargo orders are filed into. Then choose a date range.</p>,
+      target: ".controls label:nth-of-type(1)",
+      title: "Pick a folder",
+      body: <p>The folder your position lists and cargo orders arrive in: usually your Inbox, or a folder they're filed into. Subfolders are listed too.</p>,
+    },
+    {
+      target: ".controls label:nth-of-type(2)",
+      title: "From",
+      body: (
+        <p>
+          The first day to read. It can go back as far as the emails are kept for ({keep} days now; change that at the bottom of the page). Emails already read are
+          skipped, so going over the same days again costs nothing.
+        </p>
+      ),
+    },
+    {
+      target: ".controls label:nth-of-type(3)",
+      title: "To",
+      body: <p>The last day to read, included. Leave it on today to catch everything up to now.</p>,
     },
     {
       target: ".controls button.primary",
       title: "Extract",
-      body: <p>Mail AI reads that folder and turns every position list and cargo order into rows. Other emails are skipped and don't count towards your daily limit.</p>,
+      body: (
+        <p>
+          Reads that folder and date range and turns every position list and cargo order into rows. Other emails are skipped and don't count towards your daily
+          limit. You can stop at any time and keep what's been read.
+        </p>
+      ),
     },
     {
       target: ".controls button.listen",
       title: "Listen for new emails",
-      body: <p>Leave this tab open and Mail AI checks the folder every minute, adding new positions and orders as they arrive, even while the tab is in the background.</p>,
+      body: (
+        <p>
+          Leave this tab open and Mail AI checks the folder every minute, adding new positions and orders as they arrive, even while the tab is in the background.
+          New rows are highlighted, and the tab's title shows how many came in.
+        </p>
+      ),
     },
     {
       target: ".controls .plan",
       title: "Your plan",
-      body: <p>Your trial or plan, and how many emails have been extracted today. Upgrade from here at any time.</p>,
+      body: <p>Your trial or plan, and how many emails have been extracted today against your daily limit. Upgrade or manage your plan from here.</p>,
     },
-    {
-      target: ".results .tabs",
-      title: "Your vessels and cargoes",
-      body: <p>Open vessels on one tab, cargo orders on the other. Search, sort, filter by zone, pin the ones you're working, and export to Excel.</p>,
-    },
+    ...tableSteps(),
     {
       target: ".db-line",
       title: "Saved in this browser",
-      body: <p>Results stay in this browser only, never on our servers. Choose how long to keep them, or clear them at any time.</p>,
+      body: <p>Results are kept in this browser only, never on our servers. Choose how many days to keep them, or clear them at any time.</p>,
     },
   ];
   const { tour, start: startTour } = useTour("workspace", tourSteps, !!folders && !!store);

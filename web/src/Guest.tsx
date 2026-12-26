@@ -13,6 +13,7 @@ import { ClearButton, Results, useCounts } from "./Results";
 import { Ping } from "./Brand";
 import type { ZoneProps } from "./table";
 import { useTour, type TourStep } from "./Tour";
+import { tableSteps } from "./tourSteps";
 
 const PARALLEL = 4;
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
@@ -200,24 +201,7 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
       title: "Free, no sign-in",
       body: <p>You get {allowance?.limit ?? 20} free emails a day. Emails that aren't position lists or cargo orders are skipped and don't count.</p>,
     },
-    {
-      target: ".results .tabs",
-      before: ensureTables,
-      title: "Your vessels and cargoes",
-      body: <p>Every email becomes rows here: open vessels on one tab, cargo orders on the other. A ship seen in several emails is one row, with its latest position.</p>,
-    },
-    {
-      target: ".results-bar",
-      before: ensureTables,
-      title: "Search and export",
-      body: <p>Search by vessel, port or sender, sort by any column, and export what you see to Excel.</p>,
-    },
-    {
-      target: ".results .chips",
-      before: ensureTables,
-      title: "Filter by zone",
-      body: <p>Each open port is placed in a trading zone. Click a zone to show only those, or click a row's zone to correct it, and Mail AI remembers.</p>,
-    },
+    ...tableSteps({ ready: ensureTables, sample: true }),
     {
       target: ".bar .who .link",
       title: "Want it automatic?",
