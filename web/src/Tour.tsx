@@ -35,9 +35,9 @@ export function useTour(id: string, steps: TourStep[], ready = true) {
   const [mode, setMode] = useState<"off" | "offer" | "on">("off");
   const [index, setIndex] = useState(0);
 
-  // First visit: offer it once the page has settled.
+  // First visit: offer it once the page has settled. In the test build (npm run dev) it's offered on every load.
   useEffect(() => {
-    if (!ready || hasSeen(id)) return;
+    if (!ready || (hasSeen(id) && !import.meta.env.DEV)) return;
     const t = setTimeout(() => setMode((m) => (m === "off" ? "offer" : m)), 800);
     return () => clearTimeout(t);
   }, [id, ready]);
