@@ -12,6 +12,7 @@ import { currentTheme, setTheme } from "./theme";
 import type { ZoneProps } from "./table";
 import { ClearButton, Results, useCounts } from "./Results";
 import { Guest } from "./Guest";
+import { useTour, type TourStep } from "./Tour";
 
 type Progress = { checked: number; known: number; relevant: number; done: number; found: number; cargoes: number; failed: { subject: string; error: string }[]; signIn: boolean };
 
@@ -320,6 +321,41 @@ function Workspace({ accountId }: { accountId: string }) {
 
   const counts = useCounts(emails);
 
+  // First visit: an optional walkthrough of the controls (table steps are skipped until there are rows).
+  const tourSteps: TourStep[] = [
+    {
+      target: ".controls label",
+      title: "Pick the folder your lists arrive in",
+      body: <p>Usually your Inbox, or a folder your position lists and cargo orders are filed into. Then choose a date range.</p>,
+    },
+    {
+      target: ".controls button.primary",
+      title: "Extract",
+      body: <p>Mail AI reads that folder and turns every position list and cargo order into rows. Other emails are skipped and don't count towards your daily limit.</p>,
+    },
+    {
+      target: ".controls button.listen",
+      title: "Listen for new emails",
+      body: <p>Leave this tab open and Mail AI checks the folder every minute, adding new positions and orders as they arrive, even while the tab is in the background.</p>,
+    },
+    {
+      target: ".controls .plan",
+      title: "Your plan",
+      body: <p>Your trial or plan, and how many emails have been extracted today. Upgrade from here at any time.</p>,
+    },
+    {
+      target: ".results .tabs",
+      title: "Your vessels and cargoes",
+      body: <p>Open vessels on one tab, cargo orders on the other. Search, sort, filter by zone, pin the ones you're working, and export to Excel.</p>,
+    },
+    {
+      target: ".db-line",
+      title: "Saved in this browser",
+      body: <p>Results stay in this browser only, never on our servers. Choose how long to keep them, or clear them at any time.</p>,
+    },
+  ];
+  const { tour, start: startTour } = useTour("workspace", tourSteps, !!folders && !!store);
+
   if (folderErr) return <p className="center">Couldn't read your mail folders: {folderErr}</p>;
 
   const folderName = folders?.find((f) => f.id === folderId)?.name ?? "this folder";
@@ -421,7 +457,11 @@ function Workspace({ accountId }: { accountId: string }) {
         }
       />
 
-      <p className="disclaimer">Mail AI can make mistakes. Check important details against the original email.</p>
+      <p className="disclaimer">
+        Mail AI can make mistakes. Check important details against the original email.{" "}
+        <button className="link" onClick={startTour}>Take the tour</button>
+      </p>
+      {tour}
     </main>
   );
 }

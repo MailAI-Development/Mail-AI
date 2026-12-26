@@ -12,6 +12,7 @@ import { VesselStore, type StoredEmail } from "./store";
 import { ClearButton, Results, useCounts } from "./Results";
 import { Ping } from "./Brand";
 import type { ZoneProps } from "./table";
+import { useTour, type TourStep } from "./Tour";
 
 const PARALLEL = 4;
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
@@ -176,6 +177,55 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
     setItems([]);
   }
 
+  // First visit: an optional walkthrough. The table steps open the sample if there's nothing to show yet.
+  const ensureTables = () => !demo && counts.vessels + counts.cargoes === 0 && showSample();
+  const steps: TourStep[] = [
+    {
+      target: ".drop",
+      title: "Bring your emails in",
+      body: <p>Drop saved <b>.msg</b> or <b>.eml</b> files here, several at once if you like, or drag emails straight from classic Outlook.</p>,
+    },
+    {
+      target: ".drop > p",
+      title: "On new Outlook? Copy and paste",
+      body: (
+        <p>
+          Open a position list or cargo order, press <kbd>Ctrl</kbd>+<kbd>A</kbd> then <kbd>Ctrl</kbd>+<kbd>C</kbd>, and press <kbd>Ctrl</kbd>+<kbd>V</kbd> anywhere on
+          this page.
+        </p>
+      ),
+    },
+    {
+      target: ".drop-actions .badge",
+      title: "Free, no sign-in",
+      body: <p>You get {allowance?.limit ?? 20} free emails a day. Emails that aren't position lists or cargo orders are skipped and don't count.</p>,
+    },
+    {
+      target: ".results .tabs",
+      before: ensureTables,
+      title: "Your vessels and cargoes",
+      body: <p>Every email becomes rows here: open vessels on one tab, cargo orders on the other. A ship seen in several emails is one row, with its latest position.</p>,
+    },
+    {
+      target: ".results-bar",
+      before: ensureTables,
+      title: "Search and export",
+      body: <p>Search by vessel, port or sender, sort by any column, and export what you see to Excel.</p>,
+    },
+    {
+      target: ".results .chips",
+      before: ensureTables,
+      title: "Filter by zone",
+      body: <p>Each open port is placed in a trading zone. Click a zone to show only those, or click a row's zone to correct it, and Mail AI remembers.</p>,
+    },
+    {
+      target: ".bar .who .link",
+      title: "Want it automatic?",
+      body: <p>Sign in with Microsoft and Mail AI reads your inbox itself and keeps these tables up to date as emails arrive. Free for 7 days, no card.</p>,
+    },
+  ];
+  const { tour, start: startTour } = useTour("guest", steps, !!store);
+
   const busy = items.some((i) => i.state === "reading" || i.state === "waiting" || i.state === "extracting");
   const out = allowance?.left === 0;
   const zoneProps: ZoneProps = { zonesReady, zoneVersion, onPortZone: () => setZoneVersion((v) => v + 1), rowZones, setRowZones, fresh: new Set(), accountId: demo ? "sample" : "guest" };
@@ -306,8 +356,10 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
       <p className="disclaimer">
         Mail AI can make mistakes. Check important details against the original email.{" "}
         Your emails stay private.{" "}
+        <button className="link" onClick={startTour}>Take the tour</button>{" "}
         <button className="link" onClick={onLeave}>Back</button>
       </p>
+      {tour}
     </main>
   );
 }
