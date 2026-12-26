@@ -32,6 +32,11 @@ export default function App() {
     initAuth()
       .then((a) => {
         setAccount(a);
+        // ?signin (the website's "Sign in" links): straight to Microsoft, not the welcome page.
+        if (new URLSearchParams(window.location.search).has("signin")) {
+          history.replaceState(null, "", window.location.pathname); // so coming back (or cancelling) doesn't loop
+          if (!a) return void signIn();
+        }
         // Signed out: drag-in mode if asked for (?try or ?sample, or chosen before in this browser), else the welcome page.
         const q = new URLSearchParams(window.location.search);
         const wantsGuest = q.has("try") || q.has("sample") || localStorage.getItem(GUEST_KEY) === "1";
