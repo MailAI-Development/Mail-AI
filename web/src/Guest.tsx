@@ -12,6 +12,8 @@ import { VesselStore, type StoredEmail } from "./store";
 import { ClearButton, Results, useCounts } from "./Results";
 import { Ping } from "./Brand";
 import type { ZoneProps } from "./table";
+import { useTour, type TourStep } from "./Tour";
+import { tableSteps } from "./tourSteps";
 
 const PARALLEL = 4;
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
@@ -176,6 +178,28 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
     setItems([]);
   }
 
+  // First visit: an optional walkthrough. The table steps open the sample if there's nothing to show yet.
+  const ensureTables = () => !demo && counts.vessels + counts.cargoes === 0 && showSample();
+  const steps: TourStep[] = [
+    {
+      target: ".drop",
+      title: "Bring your emails in",
+      body: (
+        <p>
+          <b>Drop .msg or .eml files</b>, or drag from classic Outlook. On <b>new Outlook</b>, open an email, press <kbd>Ctrl</kbd>+<kbd>A</kbd>,{" "}
+          <kbd>Ctrl</kbd>+<kbd>C</kbd>, then <kbd>Ctrl</kbd>+<kbd>V</kbd> here. <b>{allowance?.limit ?? 20} free a day</b>; other emails don't count.
+        </p>
+      ),
+    },
+    ...tableSteps({ ready: ensureTables, sample: true }),
+    {
+      target: ".bar .who .link",
+      title: "Want it automatic?",
+      body: <p><b>Sign in with Microsoft</b> and Mail AI reads your inbox itself, as emails arrive. <b>Free for 7 days</b>, no card.</p>,
+    },
+  ];
+  const { tour, start: startTour } = useTour("guest", steps, !!store);
+
   const busy = items.some((i) => i.state === "reading" || i.state === "waiting" || i.state === "extracting");
   const out = allowance?.left === 0;
   const zoneProps: ZoneProps = { zonesReady, zoneVersion, onPortZone: () => setZoneVersion((v) => v + 1), rowZones, setRowZones, fresh: new Set(), accountId: demo ? "sample" : "guest" };
@@ -306,8 +330,10 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
       <p className="disclaimer">
         Mail AI can make mistakes. Check important details against the original email.{" "}
         Your emails stay private.{" "}
+        <button className="link" onClick={startTour}>Take the tour</button>{" "}
         <button className="link" onClick={onLeave}>Back</button>
       </p>
+      {tour}
     </main>
   );
 }

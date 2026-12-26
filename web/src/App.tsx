@@ -12,6 +12,8 @@ import { currentTheme, setTheme } from "./theme";
 import type { ZoneProps } from "./table";
 import { ClearButton, Results, useCounts } from "./Results";
 import { Guest } from "./Guest";
+import { useTour, type TourStep } from "./Tour";
+import { tableSteps } from "./tourSteps";
 
 type Progress = { checked: number; known: number; relevant: number; done: number; found: number; cargoes: number; failed: { subject: string; error: string }[]; signIn: boolean };
 
@@ -320,6 +322,32 @@ function Workspace({ accountId }: { accountId: string }) {
 
   const counts = useCounts(emails);
 
+  // First visit: an optional walkthrough of the controls (table steps are skipped until there are rows).
+  const tourSteps: TourStep[] = [
+    {
+      target: ".controls",
+      title: "Choose what to read",
+      body: (
+        <p>
+          Pick the <b>folder</b> your lists arrive in and a <b>From–To date range</b> (both days included), then <b>Extract</b>. Other emails are skipped and{" "}
+          <b>don't count</b> towards your daily limit, shown on the right.
+        </p>
+      ),
+    },
+    {
+      target: ".controls button.listen",
+      title: "Listen for new emails",
+      body: <p>Leave the tab open and Mail AI checks the folder <b>every minute</b>, even in the background, <b>highlighting new rows</b> as they arrive.</p>,
+    },
+    ...tableSteps(),
+    {
+      target: ".db-line",
+      title: "Saved in this browser",
+      body: <p>Results stay <b>in this browser only</b>, never on our servers. Choose <b>how long to keep them</b>, or clear them.</p>,
+    },
+  ];
+  const { tour, start: startTour } = useTour("workspace", tourSteps, !!folders && !!store);
+
   if (folderErr) return <p className="center">Couldn't read your mail folders: {folderErr}</p>;
 
   const folderName = folders?.find((f) => f.id === folderId)?.name ?? "this folder";
@@ -421,7 +449,11 @@ function Workspace({ accountId }: { accountId: string }) {
         }
       />
 
-      <p className="disclaimer">Mail AI can make mistakes. Check important details against the original email.</p>
+      <p className="disclaimer">
+        Mail AI can make mistakes. Check important details against the original email.{" "}
+        <button className="link" onClick={startTour}>Take the tour</button>
+      </p>
+      {tour}
     </main>
   );
 }
