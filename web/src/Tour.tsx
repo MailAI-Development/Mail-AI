@@ -81,39 +81,45 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
     setIndex(Math.max(0, i));
   };
 
-  useEffect(() => {
-    step.before?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index]);
-
-  // Find the target (it may appear a moment after `before`), bring it into view, and follow it on scroll and resize.
+  // Set the step up (`before` may switch tabs, in turns), then find its target, bring it into view and keep following it:
+  // it's looked up again every quarter second, so a tab that switches a moment later, scrolling or resizing are all followed.
   useLayoutEffect(() => {
+    step.before?.();
     let el: Element | null = null;
-    let tries = 0;
-    let raf = 0;
+    let waited = 0;
+    let timer = 0;
+    let last = "";
     const measure = () => {
-      if (!el) return setBox(null);
+      if (!el) return;
       const r = el.getBoundingClientRect();
-      setBox({ top: r.top - PAD, left: r.left - PAD, width: r.width + 2 * PAD, height: r.height + 2 * PAD });
+      const b = { top: r.top - PAD, left: r.left - PAD, width: r.width + 2 * PAD, height: r.height + 2 * PAD };
+      const key = JSON.stringify(b);
+      if (key !== last) (last = key), setBox(b);
     };
-    const find = () => {
+    const look = () => {
       if (!step.target) return setBox(null);
-      el = document.querySelector(step.target);
-      if (!el) {
-        if (tries++ < 15) return void (raf = window.setTimeout(find, 60));
-        // Still not there: skip this step, or end if it was the last.
-        const next = index + dir.current;
-        return next < 0 || next >= steps.length ? onEnd("done") : setIndex(next);
+      const found = document.querySelector(step.target);
+      if (found && found !== el) {
+        el = found;
+        el.scrollIntoView({ block: "center", behavior: "smooth" });
       }
-      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (!el) {
+        waited += 1;
+        if (waited > 16) {
+          // Still not there after about 2 seconds: skip this step, or end if it was the last.
+          const next = index + dir.current;
+          return next < 0 || next >= steps.length ? onEnd("done") : setIndex(next);
+        }
+      }
       measure();
-      setTimeout(measure, 350); // after the smooth scroll
+      timer = window.setTimeout(look, el ? 250 : 120);
     };
-    find();
+    // Give `before` a moment to switch tabs before looking (so the old tab's version isn't picked up first).
+    timer = window.setTimeout(look, step.before ? 150 : 0);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
     return () => {
-      clearTimeout(raf);
+      clearTimeout(timer);
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
     };

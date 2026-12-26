@@ -9,23 +9,30 @@ export function press(selector: string, text?: string) {
 
 const openTab = (name: "Vessels" | "Cargoes" | "Matches") => press(".results > .tabs .tab", name);
 
+/** Run actions one after another, giving the page a moment to redraw between them (each may open what the next clicks). */
+const inTurn = (...actions: (() => void)[]) => actions.forEach((a, i) => setTimeout(a, i * 120));
+
 /**
  * The tables, then Matches. `ready` runs first on each step (e.g. open the sample so there's something to show).
  * `sample`: the drag-in sample, where the tour may track its cargoes itself so there are matches to point at;
  * on real data it never changes what's tracked, and the steps that need matches are skipped until there are some.
  */
 export function tableSteps({ ready = () => {}, sample = false }: { ready?: () => void; sample?: boolean } = {}): TourStep[] {
-  const on = (tab: "Vessels" | "Cargoes" | "Matches", extra?: () => void) => () => (ready(), openTab(tab), extra?.());
+  const on = (tab: "Vessels" | "Cargoes" | "Matches", ...extra: (() => void)[]) => () => inTurn(ready, () => openTab(tab), ...extra);
   const pickerOpen = () => press(".tracking .tabs.inner .tab", "Choose what to track");
   const listOpen = () => press(".tracking .tabs.inner .tab", "Tracking");
-  const trackSampleCargoes = () => {
-    if (!sample || document.querySelector(".watch-list li")) return listOpen();
-    press(".tracking .seg button", "Cargoes");
-    press(".tracking .seg button", "One by one");
-    const all = document.querySelector<HTMLInputElement>(".pick-list li.select-all input");
-    if (all && !all.checked) all.click();
-    setTimeout(listOpen, 50);
-  };
+  // The sample only: track its cargoes (if nothing is tracked yet) so there are matches to show.
+  const sampleTracked = () => !sample || !!document.querySelector(".tracking .tabs.inner .tab span")?.textContent?.match(/[1-9]/);
+  const trackSampleCargoes = [
+    () => sampleTracked() || pickerOpen(),
+    () => sampleTracked() || press(".tracking .seg button", "Cargoes"),
+    () => sampleTracked() || press(".tracking .seg button", "One by one"),
+    () => {
+      const all = document.querySelector<HTMLInputElement>(".pick-list li.select-all input");
+      if (!sampleTracked() && all && !all.checked) all.click();
+    },
+    listOpen,
+  ];
 
   return [
     {
@@ -55,7 +62,7 @@ export function tableSteps({ ready = () => {}, sample = false }: { ready?: () =>
     },
     {
       target: ".tracking-body",
-      before: on("Matches", trackSampleCargoes),
+      before: on("Matches", ...trackSampleCargoes),
       title: "Tracking and alerts",
       body: <p>Mail AI matches what you track again whenever emails arrive. Choose which matches alert you, and turn on desktop alerts if you like.</p>,
     },
