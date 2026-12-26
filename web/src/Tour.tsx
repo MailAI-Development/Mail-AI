@@ -64,6 +64,25 @@ export function useTour(id: string, steps: TourStep[], ready = true) {
 }
 
 type Box = { top: number; left: number; width: number; height: number };
+
+/** The part of an element that can be seen: clipped by scrolling boxes around it (a wide table) and by the window. */
+function visibleRect(el: Element) {
+  const r = el.getBoundingClientRect();
+  let { top, left, right, bottom } = r;
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const st = getComputedStyle(p);
+    if (st.overflowX === "visible" && st.overflowY === "visible") continue;
+    const c = p.getBoundingClientRect();
+    if (st.overflowX !== "visible") (left = Math.max(left, c.left)), (right = Math.min(right, c.right));
+    if (st.overflowY !== "visible") (top = Math.max(top, c.top)), (bottom = Math.min(bottom, c.bottom));
+  }
+  const vw = document.documentElement.clientWidth;
+  left = Math.max(left, PAD);
+  right = Math.min(right, vw - PAD);
+  if (right < left) right = left;
+  if (bottom < top) bottom = top;
+  return { top, left, right, bottom };
+}
 const PAD = 6;
 
 function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: number; setIndex: (i: number) => void; onEnd: (how: "done" | "skipped") => void }) {
@@ -91,8 +110,8 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
     let last = "";
     const measure = () => {
       if (!el) return;
-      const r = el.getBoundingClientRect();
-      const b = { top: r.top - PAD, left: r.left - PAD, width: r.width + 2 * PAD, height: r.height + 2 * PAD };
+      const r = visibleRect(el);
+      const b = { top: r.top - PAD, left: r.left - PAD, width: r.right - r.left + 2 * PAD, height: r.bottom - r.top + 2 * PAD };
       const key = JSON.stringify(b);
       if (key !== last) (last = key), setBox(b);
     };
