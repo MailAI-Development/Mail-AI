@@ -198,7 +198,7 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
       body: <p><b>Sign in with Microsoft</b> and Mail AI reads your inbox itself, as emails arrive. <b>Free for 7 days</b>, no card.</p>,
     },
   ];
-  const { tour, start: startTour } = useTour("guest", steps, !!store, "bringing emails in, the tables and Matches");
+  const { tour } = useTour("guest", steps, !!store, "bringing emails in, the tables and Matches");
 
   const busy = items.some((i) => i.state === "reading" || i.state === "waiting" || i.state === "extracting");
   const out = allowance?.left === 0;
@@ -330,7 +330,6 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
       <p className="disclaimer">
         Mail AI can make mistakes. Check important details against the original email.{" "}
         Your emails stay private.{" "}
-        <button className="link" onClick={startTour}>Take the tour</button>{" "}
         <button className="link" onClick={onLeave}>Back</button>
       </p>
       {tour}
