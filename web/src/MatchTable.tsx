@@ -10,6 +10,7 @@ import { cargoKey, fmtQty } from "./CargoTable";
 import type { VesselView } from "./VesselTable";
 import { vesselKey } from "./VesselTable";
 import { UNKNOWN, zoneCodes } from "./zones";
+import { dateWindow } from "./dates";
 import { useKept } from "./kept";
 import { downloadXlsx, num, text, when, type Column } from "./xlsx";
 import {
@@ -211,7 +212,9 @@ function TrackPicker({ vessels, cargoes, tracking, side }: { vessels: VesselView
       .filter((c) => has(q, c.cargo, c.account, c.load_location, c.discharge_location, c.zone, c.laycan, c.vessel, c.from, c.subject, ...cargoSegments(c)))
       .map((c) => ({ key: cargoKey(c), label: cargoName(c), detail: [`${c.load_location ?? "?"} → ${c.discharge_location ?? "?"}`, zone(c.zone), c.laycan, c.account].filter(Boolean).join(" · "), from: c.from }));
   }, [side, q, vessels, cargoes]);
-  const shown = items.slice(0, 200);
+  // A–Z by name, so a vessel or cargo is easy to find.
+  const sorted = useMemo(() => [...items].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }) || a.detail.localeCompare(b.detail)), [items]);
+  const shown = sorted.slice(0, 200);
   const untracked = items.filter((i) => !tracking.watchFor(side, i.key));
   const track = (is: typeof items) => tracking.add(is.map((i) => ({ side, key: i.key, label: i.label, segments: [], zones: [] })));
   const untrack = (is: typeof items) => is.forEach((i) => { const w = tracking.watchFor(side, i.key); if (w) tracking.remove(w.id); });
@@ -367,6 +370,7 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
   // Which results are shown: a tab each. Follows the choice above when that changes, and can be switched on its own.
   const [view, setView] = useKept<Watch["side"]>("matches:view", "cargo");
   const [pages, setPages] = useState({ cargo: 1, vessel: 1 });
+  const [order, setOrder] = useKept<"soonest" | "best" | "name">("matches:order", "soonest");
   // Leaving the tab: matches seen so far are no longer "new".
   const markViewed = useRef(tracking.markViewed);
   markViewed.current = tracking.markViewed;
@@ -404,7 +408,20 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
     .map((g) => ({ ...g, shown: g.shown.filter(matchHas) }))
     .filter((g) => g.shown.length);
   const best = (g: Group) => g.shown[0]?.score ?? 0;
-  const ordered = (side: Watch["side"]) => visible.filter((g) => g.side === side).sort((a, b) => best(b) - best(a) || b.shown.length - a.shown.length);
+  const name = (g: Group) => (g.side === "vessel" ? (g.item as VesselView).name : cargoName(g.item as CargoView)) ?? "";
+  // When it's needed: a cargo's laycan, a vessel's open date. Dates already gone by come after the rest, then no date.
+  const now = Date.now();
+  const when = (g: Group) => {
+    const w = g.side === "vessel" ? dateWindow((g.item as VesselView).open_date, g.item.received) : dateWindow((g.item as CargoView).laycan, g.item.received);
+    return !w ? 3e15 : w[1] < now - 864e5 ? 2e15 + w[0] : w[0];
+  };
+  const byName = (a: Group, b: Group) => name(a).localeCompare(name(b));
+  const sorts = {
+    soonest: (a: Group, b: Group) => when(a) - when(b) || best(b) - best(a) || byName(a, b),
+    best: (a: Group, b: Group) => best(b) - best(a) || b.shown.length - a.shown.length || when(a) - when(b) || byName(a, b),
+    name: byName,
+  };
+  const ordered = (side: Watch["side"]) => visible.filter((g) => g.side === side).sort(sorts[order]);
   const cargoGroups = ordered("cargo");
   const vesselGroups = ordered("vessel");
 
@@ -495,6 +512,14 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
       </div>
       <div className="results-bar matches-bar">
         <input className="filter" placeholder="Search matches: vessel, cargo, port, zone, charterer…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search matches" />
+        <label className="small">
+          Order{" "}
+          <select value={order} onChange={(e) => setOrder(e.target.value as typeof order)}>
+            <option value="soonest">{view === "cargo" ? "Soonest laycan first" : "Opening soonest first"}</option>
+            <option value="best">Best match first</option>
+            <option value="name">A–Z</option>
+          </select>
+        </label>
         <label className="small">
           Show{" "}
           <select value={tracking.showMin} onChange={(e) => tracking.setShowMin(Number(e.target.value))}>
