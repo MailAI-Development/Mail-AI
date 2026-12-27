@@ -166,7 +166,7 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
 
-  // Put the card below the highlight if it fits, else above; a highlight too big for either (a tall panel) gets the card
+  // Put the card below the highlight (centred on it) if it fits, else above; a highlight too big for either (a tall panel) gets the card
   // in the bottom-right corner of the window, away from its heading and controls. Kept on screen.
   useLayoutEffect(() => {
     const c = cardRef.current;
@@ -178,7 +178,7 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
     const m = 12;
     if (!box) return setCard({ top: Math.max(m, (vh - h) / 2), left: Math.max(m, (vw - w) / 2) });
     let top = box.top + box.height + m;
-    let left = Math.min(Math.max(m, box.left), vw - w - m);
+    let left = Math.min(Math.max(m, box.left + (box.width - w) / 2), vw - w - m); // centred on the highlight
     if (top + h > vh - m) top = box.top - h - m;
     if (top < m) (top = Math.max(m, vh - h - 24)), (left = Math.max(m, vw - w - 24));
     setCard({ top, left });
