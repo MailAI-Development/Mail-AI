@@ -268,3 +268,5 @@ html.reveal .hero .lede { --reveal-delay: 90ms; }
 html.reveal .hero .ctas { --reveal-delay: 180ms; }
 html.reveal .hero .facts { --reveal-delay: 240ms; }
 html.reveal .preview { --reveal-delay: 320ms; }
+/* Benefits with no label above them: the heading sits under the rule */
+.steps.checks h3 { margin-top: 0; }
