@@ -542,7 +542,7 @@ function MatchGroup({ g, tracking }: { g: Group; tracking: Tracking }) {
           </table>
           {g.shown.length > TOP && (
             <button className="link small show-all" onClick={() => setAll((a) => !a)} aria-expanded={all}>
-              {all ? "Show the top 3 only" : `Show all ${plural(g.shown.length, forCargo ? "vessel" : "cargo", forCargo ? "vessels" : "cargoes")}`}
+              {all ? "Hide" : "Show all"}
             </button>
           )}
         </div>
