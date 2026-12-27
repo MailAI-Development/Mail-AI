@@ -350,6 +350,10 @@ function DesktopAlerts({ tracking }: { tracking: Tracking }) {
 
 type Group = { key: string; side: Watch["side"]; item: VesselView | CargoView; all: Match[]; shown: Match[] };
 
+// Column widths (px; null shares what's left): rank, suitability, then the other side's details, then size, ballast, timing.
+const CARGO_COLS = [44, 150, 160, 60, 60, 170, 100, null, null, null];
+const VESSEL_COLS = [44, 150, 200, 210, 96, 120, null, null, null];
+
 const PAGE = 10; // tracked cargoes or vessels shown at a time, in each section
 const TOP = 3; // matches shown for each before "Show all"
 
@@ -399,7 +403,12 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
   const ordered = (side: Watch["side"]) => visible.filter((g) => g.side === side).sort((a, b) => best(b) - best(a) || b.shown.length - a.shown.length);
   const cargoGroups = ordered("cargo");
   const vesselGroups = ordered("vessel");
-  const count = (s: Watch["side"]) => tracking.watches.filter((w) => w.side === s).length;
+  // How many cargoes or vessels are being matched on each side (a group counts every one it covers), not how many choices.
+  const covered = useMemo(() => ({
+    cargo: cargoes.filter((c) => tracking.watches.some((w) => coversCargo(w, c))).length,
+    vessel: vessels.filter((v) => tracking.watches.some((w) => coversVessel(w, v))).length,
+  }), [cargoes, vessels, tracking.watches]);
+  const count = (s: Watch["side"]) => covered[s];
 
   const panel = (
     <section className="tracking">
@@ -409,7 +418,7 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
           {(["cargo", "vessel"] as const).map((s) => (
             <button key={s} className={side === s ? "on" : ""} aria-pressed={side === s} onClick={() => setSide(s)}>
               {s === "cargo" ? "Vessels for my cargoes" : "Cargoes for my vessels"}
-              {count(s) > 0 && <span className="seg-count">{count(s)}</span>}
+              {count(s) > 0 && <span className="seg-count" title={`${plural(count(s), s === "cargo" ? "cargo" : "vessel", s === "cargo" ? "cargoes" : "vessels")} being matched`}>{count(s).toLocaleString()}</span>}
             </button>
           ))}
         </div>
@@ -492,7 +501,11 @@ function MatchGroup({ g, tracking }: { g: Group; tracking: Tracking }) {
         <p className="muted small">No matches at this level yet.</p>
       ) : (
         <div className="table-wrap">
-          <table className="matches">
+          <table className={forCargo ? "matches for-cargo" : "matches for-vessel"}>
+            {/* Fixed widths, the same in every table, so long text can't stretch a column across the page. */}
+            <colgroup>
+              {(forCargo ? CARGO_COLS : VESSEL_COLS).map((w, i) => <col key={i} style={w ? { width: w } : undefined} />)}
+            </colgroup>
             <thead>
               {forCargo ? (
                 <tr><th className="num" title="Rank">#</th><th>Suitability</th><th>Vessel</th><th className="num">DWT</th><th className="num">Built</th><th>Open</th><th>Open date</th><th>Size</th><th>Ballast</th><th>Timing</th></tr>
@@ -506,18 +519,18 @@ function MatchGroup({ g, tracking }: { g: Group; tracking: Tracking }) {
                   <Suitability m={m} rank={i + 1} />
                   {forCargo ? (
                     <>
-                      <td className="strong nowrap">{m.vessel.name}{tracking.isNew(m) && <NewTag />}</td>
+                      <td className="strong nowrap cut" title={m.vessel.name}>{m.vessel.name}{tracking.isNew(m) && <NewTag />}</td>
                       <td className="num">{m.vessel.dwt_k != null ? `${m.vessel.dwt_k}K` : "–"}</td>
                       <td className="num">{m.vessel.built ?? "–"}</td>
-                      <td><Place name={m.vessel.open_location} z={m.vessel.zone} /></td>
+                      <td className="cut" title={m.vessel.open_location ?? undefined}><Place name={m.vessel.open_location} z={m.vessel.zone} /></td>
                       <td className="nowrap">{m.vessel.open_date ?? "–"}</td>
                     </>
                   ) : (
                     <>
-                      <td className="strong nowrap">{cargoName(m.cargo)}{tracking.isNew(m) && <NewTag />}</td>
-                      <td><Place name={m.cargo.load_location} z={m.cargo.zone} /> → {m.cargo.discharge_location ?? "?"}</td>
+                      <td className="strong nowrap cut" title={cargoName(m.cargo)}>{cargoName(m.cargo)}{tracking.isNew(m) && <NewTag />}</td>
+                      <td className="cut" title={`${m.cargo.load_location ?? "?"} → ${m.cargo.discharge_location ?? "?"}`}><Place name={m.cargo.load_location} z={m.cargo.zone} /> → {m.cargo.discharge_location ?? "?"}</td>
                       <td className="nowrap">{m.cargo.laycan ?? "–"}</td>
-                      <td className="clip narrow">{m.cargo.account ?? "–"}</td>
+                      <td className="cut" title={m.cargo.account ?? undefined}>{m.cargo.account ?? "–"}</td>
                     </>
                   )}
                   <Fit check={m.size} label="Size" />
