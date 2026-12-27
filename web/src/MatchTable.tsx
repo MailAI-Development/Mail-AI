@@ -198,6 +198,8 @@ const nouns = (side: Watch["side"]) => (side === "vessel" ? (["vessel", "vessels
  */
 function TrackPicker({ vessels, cargoes, tracking, side }: { vessels: VesselView[]; cargoes: CargoView[]; tracking: Tracking; side: Watch["side"] }) {
   const [query, setQuery] = useKept(`matches:pick:${side}`, "");
+  const [pickOpen, setPickOpen] = useKept("matches:pickOpen", false);
+  const picked = tracking.watches.filter((w) => w.side === side && w.key).length;
   const q = query.trim().toUpperCase();
   const [one, many] = nouns(side);
   const group = tracking.groupFor(side);
@@ -248,8 +250,12 @@ function TrackPicker({ vessels, cargoes, tracking, side }: { vessels: VesselView
         </p>
       </section>
 
-      <section className="pick-one">
-        <h4>Or pick {many} one by one</h4>
+      {/* Folded away to start with: most start from a size and zone. Opening or closing it is kept while switching tabs. */}
+      <details className="pick-one" open={pickOpen} onToggle={(e) => setPickOpen((e.currentTarget as HTMLDetailsElement).open)}>
+        <summary>
+          Or pick {many} one by one
+          {picked > 0 && <span className="muted"> · {picked.toLocaleString()} picked</span>}
+        </summary>
         <div className="results-bar">
           <input className="filter" placeholder={side === "vessel" ? "Search vessels: name, port, zone, size, sender…" : "Search cargoes: cargo, port, zone, charterer, sender…"}
             value={query} onChange={(e) => setQuery(e.target.value)} aria-label={`Search ${many}`} />
@@ -276,7 +282,7 @@ function TrackPicker({ vessels, cargoes, tracking, side }: { vessels: VesselView
           {items.length > shown.length && <li className="muted small">…{items.length - shown.length} more: search to narrow down</li>}
           {!items.length && <li className="muted small">Nothing found.</li>}
         </ul>
-      </section>
+      </details>
     </div>
   );
 }

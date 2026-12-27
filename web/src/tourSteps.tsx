@@ -24,6 +24,10 @@ export function tableSteps({ ready = () => {}, sample = false }: { ready?: () =>
   const trackSampleCargoes = [
     () => sampleTracked() || press(".tracking > header .seg button", "Vessels for my cargoes"),
     () => {
+      const one = document.querySelector<HTMLDetailsElement>(".tracking details.pick-one");
+      if (!sampleTracked() && one && !one.open) one.open = true;
+    },
+    () => {
       const all = document.querySelector<HTMLInputElement>(".pick-list li.select-all input");
       if (!sampleTracked() && all && !all.checked) all.click();
     },
@@ -53,7 +57,7 @@ export function tableSteps({ ready = () => {}, sample = false }: { ready?: () =>
       target: ".tracking",
       before: on("Matches"),
       title: "Matches: choose what to match",
-      body: <p>Pick <b>Vessels for my cargoes</b> or <b>Cargoes for my vessels</b>. Tap a <b>size and zone</b>, like Supramax in ECSA, or tick <b>specific ones</b> below it. Matches appear underneath straight away.</p>,
+      body: <p>Pick <b>Vessels for my cargoes</b> or <b>Cargoes for my vessels</b>. Tap a <b>size and zone</b>, like Supramax in ECSA, or open <b>pick one by one</b> below it. Matches appear underneath straight away.</p>,
     },
     {
       target: ".tracking > footer",
