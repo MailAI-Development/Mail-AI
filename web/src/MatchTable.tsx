@@ -471,7 +471,7 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
 
       {!cargoGroups.length && !vesselGroups.length && (
         <p className="muted tab-empty">
-          {q ? "No matches for that search." : `No matches shown at ${level} yet. Try showing more under Show, or Mail AI keeps looking as new emails come in.`}
+          {q ? "No matches for that search." : `No matches shown at ${level} yet. Try showing more under Show.`}
         </p>
       )}
       {section("cargo", "Vessels for your cargoes", cargoGroups)}
