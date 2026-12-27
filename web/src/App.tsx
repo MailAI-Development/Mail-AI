@@ -62,6 +62,7 @@ export default function App() {
               <button className="link" onClick={() => signOut()}>Sign out</button>
             </>
           )}
+          <span id="tour-slot" />
           {phase === "guest" && <button className="link" onClick={() => signIn()}>Sign in</button>}
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
         </span>
@@ -356,7 +357,7 @@ function Workspace({ accountId }: { accountId: string }) {
       body: <p>Results stay <b>in this browser only</b>, never on our servers. Choose <b>how long to keep them</b>, or clear them.</p>,
     },
   ];
-  const { tour, start: startTour } = useTour("workspace", tourSteps, !!folders && !!store);
+  const { tour, start: startTour } = useTour("workspace", tourSteps, !!folders && !!store, "reading your inbox, the tables and Matches");
 
   if (folderErr) return <p className="center">Couldn't read your mail folders: {folderErr}</p>;
 

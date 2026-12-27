@@ -4,6 +4,7 @@
  * `start()` replays it (the "Take the tour" links).
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 export type TourStep = {
   /** CSS selector of what to highlight; a step whose target isn't on the page is skipped. No target: a card in the middle. */
@@ -31,7 +32,7 @@ const markSeen = (id: string, how: "done" | "skipped") => {
 };
 
 /** The tour for one page: `<Tour />` goes in the page, `start()` replays it. */
-export function useTour(id: string, steps: TourStep[], ready = true) {
+export function useTour(id: string, steps: TourStep[], ready = true, covers = "") {
   const [mode, setMode] = useState<"off" | "offer" | "on">("off");
   const [index, setIndex] = useState(0);
 
@@ -45,20 +46,36 @@ export function useTour(id: string, steps: TourStep[], ready = true) {
   const start = useCallback(() => (setIndex(0), setMode("on")), []);
   const finish = useCallback((how: "done" | "skipped") => (markSeen(id, how), setMode("off")), [id]);
 
-  const tour =
-    mode === "offer" ? (
-      <div className="tour-offer" role="dialog" aria-label="Walkthrough">
-        <p>
-          <b>New here?</b> Take a quick tour of how it works.
-        </p>
-        <div className="tour-actions">
-          <button className="link" onClick={() => finish("skipped")}>No thanks</button>
-          <button className="primary" onClick={start}>Show me</button>
+  // Always on screen: a "Take the tour" button in the top bar (App.tsx leaves a slot for it).
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById("tour-slot")), []);
+  const button =
+    slot && mode !== "on"
+      ? createPortal(
+          <button className="tour-btn" onClick={start} title="A short walkthrough of this page">
+            <span aria-hidden="true">?</span> Take the tour
+          </button>,
+          slot,
+        )
+      : null;
+
+  const tour = (
+    <>
+      {button}
+      {mode === "offer" ? (
+        <div className="tour-offer" role="dialog" aria-label="Walkthrough">
+          <p className="tour-offer-title">New here?</p>
+          <p>Take a quick tour{covers ? `: ${covers}` : " of how it works"}.</p>
+          <div className="tour-actions">
+            <button className="link" onClick={() => finish("skipped")}>No thanks</button>
+            <button className="primary" onClick={start}>Take the tour</button>
+          </div>
         </div>
-      </div>
-    ) : mode === "on" ? (
-      <Steps steps={steps} index={index} setIndex={setIndex} onEnd={finish} />
-    ) : null;
+      ) : mode === "on" ? (
+        <Steps steps={steps} index={index} setIndex={setIndex} onEnd={finish} />
+      ) : null}
+    </>
+  );
 
   return { tour, start };
 }
