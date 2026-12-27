@@ -1,9 +1,9 @@
 /**
  * Signed in: add emails that never reached this mailbox (a list sent privately, to a colleague, on another account).
- * Dropped as .msg / .eml / .txt files, dragged from classic Outlook, or copied and pasted (Ctrl+V anywhere on the page).
+ * Copied and pasted (Ctrl+V anywhere on the page), or chosen as .msg / .eml / .txt files.
  * They're extracted like the rest (and count towards the daily limit), saved with the others, and matched with them.
  */
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { extractEmail, looksRelevant, pool } from "./extract";
 import { ACCEPT, fromText, htmlToText, readFile, type Dropped } from "./dropped";
 import { LimitError } from "./account";
@@ -19,16 +19,13 @@ export function AddEmails({ store, disabled, onSaved, onLimit }: {
   store: VesselStore | null; disabled: boolean; onSaved: (e: StoredEmail) => void; onLimit: (err: LimitError) => void;
 }) {
   const [items, setItems] = useState<Item[]>([]);
-  const [over, setOver] = useState(false);
   const [pasted, setPasted] = useState("");
-  const [refOnly, setRefOnly] = useState(false); // dragged from new Outlook: only a reference, not the email
   const nextKey = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const update = (key: number, patch: Partial<Item>) => setItems((cur) => cur.map((i) => (i.key === key ? { ...i, ...patch } : i)));
 
   async function add(sources: { name: string; read: () => Promise<Dropped> }[]) {
     if (!store || disabled || !sources.length) return;
-    setRefOnly(false);
     const batch = sources.map((s) => ({ ...s, key: nextKey.current++ }));
     setItems((cur) => [...batch.map((b): Item => ({ key: b.key, name: b.name, state: "reading" })), ...cur].slice(0, 50));
     const ready: { key: number; e: Dropped }[] = [];
@@ -64,17 +61,7 @@ export function AddEmails({ store, disabled, onSaved, onLimit }: {
 
   const addFiles = (files: FileList | File[]) => add([...files].map((f) => ({ name: f.name, read: () => readFile(f) })));
 
-  function onDrop(ev: DragEvent) {
-    ev.preventDefault();
-    setOver(false);
-    const files = [...(ev.dataTransfer.files ?? [])];
-    if (files.length) return addFiles(files);
-    if (ev.dataTransfer.getData("maillistrow")) return setRefOnly(true);
-    const text = ev.dataTransfer.getData("text/plain");
-    if (text.trim()) add([{ name: "Dragged text", read: () => fromText(text) }]);
-  }
-
-  // Ctrl+V anywhere on the page (outside a text box) adds the copied email; files dropped elsewhere aren't opened.
+  // Ctrl+V anywhere on the page (outside a text box) adds the copied email.
   useEffect(() => {
     function onPaste(e: ClipboardEvent) {
       if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable]")) return;
@@ -84,31 +71,19 @@ export function AddEmails({ store, disabled, onSaved, onLimit }: {
       e.preventDefault();
       add([{ name: "Pasted email", read: () => fromText(text) }]);
     }
-    const block = (e: Event) => e.preventDefault();
     document.addEventListener("paste", onPaste);
-    window.addEventListener("dragover", block);
-    window.addEventListener("drop", block);
-    return () => {
-      document.removeEventListener("paste", onPaste);
-      window.removeEventListener("dragover", block);
-      window.removeEventListener("drop", block);
-    };
+    return () => document.removeEventListener("paste", onPaste);
   });
 
   const busy = items.some((i) => i.state === "reading" || i.state === "extracting");
   return (
-    <section
-      className={over ? "add-own over" : "add-own"}
-      onDragOver={(e) => (e.preventDefault(), (e.dataTransfer.dropEffect = "copy"), setOver(true))}
-      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOver(false)}
-      onDrop={onDrop}
-    >
+    <section className="add-own">
       <div className="add-own-row">
         <div>
           <h2>Add emails from elsewhere</h2>
           <p className="muted small">
-            Lists sent to you privately or to another inbox: drop <b>.msg</b> or <b>.eml</b> files here, or open the email, press{" "}
-            <kbd>Ctrl</kbd>+<kbd>A</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd>, then <kbd>Ctrl</kbd>+<kbd>V</kbd> on this page. They're matched with the rest.
+            Open the email, press <kbd>Ctrl</kbd>+<kbd>A</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd>, then <kbd>Ctrl</kbd>+<kbd>V</kbd> on this page, or choose
+            saved <b>.msg</b> or <b>.eml</b> files. They're matched with the rest.
           </p>
         </div>
         <button onClick={() => fileInput.current?.click()} disabled={!store || disabled}>Choose files</button>
@@ -120,11 +95,6 @@ export function AddEmails({ store, disabled, onSaved, onLimit }: {
         <textarea id="own-paste" rows={6} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder={"Subject: (optional first line)\n\nPaste the email here…"} />
         <button onClick={() => (add([{ name: "Pasted email", read: () => fromText(pasted) }]), setPasted(""))} disabled={!pasted.trim() || !store || disabled}>Add</button>
       </details>
-      {refOnly && (
-        <p className="small error">
-          The new Outlook only passes on a link to the email. Open it, press <kbd>Ctrl</kbd>+<kbd>A</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd>, then <kbd>Ctrl</kbd>+<kbd>V</kbd> here instead.
-        </p>
-      )}
       {items.length > 0 && (
         <div className="drops" aria-live="polite">
           <p className="small">

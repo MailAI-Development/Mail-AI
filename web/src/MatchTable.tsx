@@ -354,6 +354,8 @@ type Group = { key: string; side: Watch["side"]; item: VesselView | CargoView; a
 const CARGO_COLS = [44, 150, 160, 60, 60, 170, 100, null, null, null];
 const VESSEL_COLS = [44, 150, 200, 210, 96, 120, null, null, null];
 
+const TIER: Record<number, string> = { 6: "Best fit", 5: "Strong", 4: "Good" };
+
 const PAGE = 10; // tracked cargoes or vessels shown at a time, in each section
 const TOP = 3; // matches shown for each before "Show all"
 
@@ -443,13 +445,29 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
 
   const exportRows = [...cargoGroups, ...vesselGroups].flatMap((g) => g.shown.map((m, i) => ({ ...m, rank: i + 1 })));
   const level = LEVELS.find(([n]) => n === tracking.showMin)?.[1].toLowerCase() ?? "this level";
+  // Tracked cargoes or vessels left out by the Show level: they have matches, just none this good.
+  const weaker = (s: Watch["side"]) => groups.filter((g) => g.side === s && g.all.length && !g.shown.length);
   const section = (s: Watch["side"], title: string, list: Group[]) => {
-    if (!list.length) return null;
+    const hidden = q ? [] : weaker(s);
+    if (!list.length && !hidden.length) return null;
     const n = pages[s] * PAGE;
-    const [, many] = nouns(s);
+    const [one, many] = nouns(s);
+    // The level that would bring them in: the best of their best matches.
+    const top = Math.max(...hidden.map((g) => Math.max(...g.all.map((m) => m.score))));
+    const reveal = hidden.length ? LEVELS.find(([lv]) => lv <= top) : undefined;
     return (
       <>
-        <h2 className="match-section">{title} <span className="muted">{plural(list.length, s === "vessel" ? "vessel" : "cargo", many)}</span></h2>
+        <h2 className="match-section">{title} <span className="muted">{plural(list.length, one, many)}</span></h2>
+        {hidden.length > 0 && reveal && (
+          <p className="notice hidden-by-level small">
+            <span>
+              <b>{plural(hidden.length, `more ${one}`, `more ${many}`)} not shown:</b>{" "}
+              {hidden.length === 1 ? "its" : "their"} matches are all weaker than {TIER[tracking.showMin] ?? "this"}.
+              Change <b>Show</b> above to see {hidden.length === 1 ? "it" : "them"}.
+            </span>
+            <button className="link" onClick={() => tracking.setShowMin(reveal[0])}>Show {reveal[1].toLowerCase()}</button>
+          </p>
+        )}
         {list.slice(0, n).map((g) => <MatchGroup key={g.key} g={g} tracking={tracking} />)}
         {list.length > n && (
           <button className="more" onClick={() => setPages((p) => ({ ...p, [s]: p[s] + 1 }))}>
@@ -478,7 +496,7 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
       </div>
       <HowMatched />
 
-      {!cargoGroups.length && !vesselGroups.length && (
+      {!cargoGroups.length && !vesselGroups.length && (q || (!weaker("cargo").length && !weaker("vessel").length)) && (
         <p className="muted tab-empty">
           {q ? "No matches for that search." : `No matches shown at ${level} yet. Try showing more under Show.`}
         </p>

@@ -235,9 +235,8 @@ kbd { font: 600 12px/1 var(--font-mono, ui-monospace, monospace); padding: 2px 5
 /* Signed in: adding emails from elsewhere */
 .add-own {
   margin-top: var(--space-4); padding: var(--space-3) var(--space-4); background: var(--chart-raised);
-  border: 1px dashed var(--line-strong); border-radius: var(--radius-md); transition: border-color 0.15s, background 0.15s;
+  border: 1px solid var(--line); border-radius: var(--radius-md);
 }
-.add-own.over { border-color: var(--signal); background: var(--signal-soft); }
 .add-own-row { display: flex; gap: var(--space-4); align-items: center; }
 .add-own-row > div { flex: 1; }
 .add-own h2 { margin: 0; font: var(--text-body-strong); color: var(--hull); }
@@ -250,7 +249,6 @@ kbd { font: 600 12px/1 var(--font-mono, ui-monospace, monospace); padding: 2px 5
 }
 .add-own .drops { margin-top: var(--space-3); }
 .add-own .drops p { margin: 0; }
-.add-own > .error { margin: var(--space-2) 0 0; }
 .pick-list input[type="checkbox"], .select-all input[type="checkbox"] { height: auto; margin: 0; }
 .drops ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; font: var(--text-small); }
 .drops li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-4); padding: var(--space-1) 0; border-bottom: 1px solid var(--line); }
@@ -395,6 +393,7 @@ table.matches { table-layout: fixed; min-width: 1180px; }
 table.matches td.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Size, ballast and timing share what's left and wrap rather than being cut off. */
 table.matches .fit { display: inline-block; white-space: normal; padding: var(--space-1) 0; line-height: 1.35; }
+.notice.hidden-by-level { margin: var(--space-3) 0 0; }
 button.more { display: block; margin: var(--space-6) auto 0; }
 
 .tracking {
