@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from "react";
+import { fmtK } from "./num";
 import type { Vessel } from "./extract";
 import type { StoredEmail } from "./store";
 import { openDateKey } from "./dates";
@@ -58,14 +59,14 @@ export function VesselTable({ emails, day, ...z }: { emails: StoredEmail[]; day:
 
   const t = useTable(
     views,
-    (r) => [r.name, r.open_location, r.open_country, r.zone, r.open_date, r.from, r.subject, r.dwt_k != null && `${r.dwt_k}K`, r.built],
+    (r) => [r.name, r.open_location, r.open_country, r.zone, r.open_date, r.from, r.subject, r.dwt_k != null && `${fmtK(r.dwt_k)}K`, r.built],
     "received",
     { storageKey: `mailai.pins.vessels.${z.accountId}`, keyOf: vesselKey },
   );
 
   // Every column after the vessel name can be dragged into a different order.
   const cols: Col<Row>[] = [
-    { id: "dwt", head: (d) => t.th("DWT", "dwt_k", true, d), cell: (r) => <td className="num">{r.dwt_k != null ? `${r.dwt_k}K` : "–"}</td> },
+    { id: "dwt", head: (d) => t.th("DWT", "dwt_k", true, d), cell: (r) => <td className="num">{r.dwt_k != null ? `${fmtK(r.dwt_k)}K` : "–"}</td> },
     { id: "built", head: (d) => t.th("Built", "built", true, d), cell: (r) => <td className="num">{r.built ?? "–"}</td> },
     {
       id: "open", head: (d) => t.th("Open", "open_location", false, d),

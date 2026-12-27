@@ -12,8 +12,8 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 
 /** Matching off (the live build): nothing tracked, nothing stored. */
 const NO_TRACKING = {
-  watches: [], showMin: 5, lastViewed: 0, setShowMin: () => {}, alertAll: false, alertMin: 5, customAlerts: false, desktop: false,
-  setAlertAll: () => {}, setAlertMin: () => {}, setDesktop: () => {}, setCustomAlerts: () => {}, markViewed: () => {}, isNew: () => false, add: () => {}, remove: () => {},
+  watches: [], showMin: 6, lastViewed: 0, setShowMin: () => {}, alertAll: false, alertMin: 5, customAlerts: false, desktop: false,
+  setAlertAll: () => {}, setAlertMin: () => {}, setDesktop: () => {}, setCustomAlerts: () => {}, markViewed: () => {}, isNew: () => false, add: () => {}, remove: () => {}, setGroup: () => {}, groupFor: () => undefined,
   update: () => {}, record: () => [], covers: () => false, tracksVessel: () => false, tracksCargo: () => false, watchFor: () => undefined,
 } as unknown as Tracking;
 

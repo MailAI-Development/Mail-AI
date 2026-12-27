@@ -14,6 +14,7 @@ import { ClearButton, Results, useCounts } from "./Results";
 import { Guest } from "./Guest";
 import { useTour, type TourStep } from "./Tour";
 import { tableSteps } from "./tourSteps";
+import { AddEmails } from "./AddEmails";
 
 type Progress = { checked: number; known: number; relevant: number; done: number; found: number; cargoes: number; failed: { subject: string; error: string }[]; signIn: boolean };
 
@@ -53,7 +54,10 @@ export default function App() {
   return (
     <div className="shell">
       <header className="bar">
-        <Lockup height={32} />
+        {/* The logo goes back to the homepage (mailai.uk; the test build has no homepage of its own). */}
+        <a className="home" href={import.meta.env.DEV ? "https://mailai.uk/" : "/"} aria-label="Mail AI home">
+          <Lockup height={32} />
+        </a>
         <span className="who">
           {account && (
             <>
@@ -61,6 +65,7 @@ export default function App() {
               <button className="link" onClick={() => signOut()}>Sign out</button>
             </>
           )}
+          <span id="tour-slot" />
           {phase === "guest" && <button className="link" onClick={() => signIn()}>Sign in</button>}
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
         </span>
@@ -116,6 +121,9 @@ function Workspace({ accountId }: { accountId: string }) {
   const [limitHit, setLimitHit] = useState<LimitError["reason"] | null>(null);
   const [showPlans, setShowPlans] = useState(false);
   const [notice, setNotice] = useState<"paid" | null>(null);
+  // After an extraction: offer to keep listening (once per visit, unless declined).
+  const [offerListen, setOfferListen] = useState(false);
+  const listenDeclined = useRef(false);
   const stop = useRef(false);
   const busy = useRef(false); // a scan or a listening check is reading mail
 
@@ -239,6 +247,7 @@ function Workspace({ accountId }: { accountId: string }) {
       bump();
       busy.current = false;
       setRunning(false);
+      if (!stop.current && !p.signIn && !listenDeclined.current) setOfferListen(true);
       fetchStatus().then(setStatus).catch(() => {});
     }
   }
@@ -339,6 +348,11 @@ function Workspace({ accountId }: { accountId: string }) {
       title: "Listen for new emails",
       body: <p>Leave the tab open and Mail AI checks the folder <b>every minute</b>, even in the background, <b>highlighting new rows</b> as they arrive.</p>,
     },
+    {
+      target: ".add-own",
+      title: "Emails from elsewhere",
+      body: <p>Got a list <b>sent privately</b> or to another inbox? <b>Copy and paste</b> it here or <b>drop the file</b>, and it joins your tables and matches.</p>,
+    },
     ...tableSteps(),
     {
       target: ".db-line",
@@ -346,7 +360,7 @@ function Workspace({ accountId }: { accountId: string }) {
       body: <p>Results stay <b>in this browser only</b>, never on our servers. Choose <b>how long to keep them</b>, or clear them.</p>,
     },
   ];
-  const { tour, start: startTour } = useTour("workspace", tourSteps, !!folders && !!store);
+  const { tour } = useTour("workspace", tourSteps, !!folders && !!store, "reading your inbox, the tables and Matches");
 
   if (folderErr) return <p className="center">Couldn't read your mail folders: {folderErr}</p>;
 
@@ -385,7 +399,7 @@ function Workspace({ accountId }: { accountId: string }) {
         )}
         <button
           className={listening ? "listen on" : "listen"} aria-pressed={listening}
-          onClick={() => (setListening((l) => !l), setListenInfo({ checked: null, found: 0, error: "", signIn: false }))}
+          onClick={() => (setListening((l) => !l), setOfferListen(false), setListenInfo({ checked: null, found: 0, error: "", signIn: false }))}
           disabled={!folderId || !store || expired}
           title="Check for new emails every minute while this tab is open"
         >
@@ -434,6 +448,12 @@ function Workspace({ accountId }: { accountId: string }) {
         </section>
       )}
 
+      <AddEmails
+        store={store} disabled={expired}
+        onSaved={(e) => setEmails((cur) => [...cur.filter((x) => x.id !== e.id), e])}
+        onLimit={(err) => (setLimitHit(err.reason), setStatus(err.status))}
+      />
+
       <Results
         emails={emails}
         zoneProps={zoneProps}
@@ -450,9 +470,19 @@ function Workspace({ accountId }: { accountId: string }) {
       />
 
       <p className="disclaimer">
-        Mail AI can make mistakes. Check important details against the original email.{" "}
-        <button className="link" onClick={startTour}>Take the tour</button>
+        Mail AI can make mistakes. Check important details against the original email.
       </p>
+      {offerListen && !listening && !running && !expired && limitHit !== "daily_cap" && (
+        <div className="listen-offer" role="dialog" aria-label="Listen for new emails">
+          <p><b>Extraction finished.</b> Keep checking {folderName} for new emails? Mail AI looks every minute while this tab is open, and highlights new rows.</p>
+          <div className="tour-actions">
+            <button className="link" onClick={() => ((listenDeclined.current = true), setOfferListen(false))}>No thanks</button>
+            <button className="primary" onClick={() => (setOfferListen(false), setListenInfo({ checked: null, found: 0, error: "", signIn: false }), setListening(true))}>
+              Listen for new emails
+            </button>
+          </div>
+        </div>
+      )}
       {tour}
     </main>
   );

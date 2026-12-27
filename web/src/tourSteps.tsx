@@ -19,19 +19,18 @@ const inTurn = (...actions: (() => void)[]) => actions.forEach((a, i) => setTime
  */
 export function tableSteps({ ready = () => {}, sample = false }: { ready?: () => void; sample?: boolean } = {}): TourStep[] {
   const on = (tab: "Vessels" | "Cargoes" | "Matches", ...extra: (() => void)[]) => () => inTurn(ready, () => openTab(tab), ...extra);
-  const pickerOpen = () => press(".tracking .tabs.inner .tab", "Choose what to track");
-  const listOpen = () => press(".tracking .tabs.inner .tab", "Tracking");
   // The sample only: track its cargoes (if nothing is tracked yet) so there are matches to show.
-  const sampleTracked = () => !sample || !!document.querySelector(".tracking .tabs.inner .tab span")?.textContent?.match(/[1-9]/);
+  const sampleTracked = () => !sample || !!document.querySelector(".match-tabs");
   const trackSampleCargoes = [
-    () => sampleTracked() || pickerOpen(),
-    () => sampleTracked() || press(".tracking .seg button", "Cargoes"),
-    () => sampleTracked() || press(".tracking .seg button", "One by one"),
+    () => sampleTracked() || press(".tracking > header .seg button", "Vessels for my cargoes"),
+    () => {
+      const one = document.querySelector<HTMLDetailsElement>(".tracking details.pick-one");
+      if (!sampleTracked() && one && !one.open) one.open = true;
+    },
     () => {
       const all = document.querySelector<HTMLInputElement>(".pick-list li.select-all input");
       if (!sampleTracked() && all && !all.checked) all.click();
     },
-    listOpen,
   ];
 
   return [
@@ -39,7 +38,7 @@ export function tableSteps({ ready = () => {}, sample = false }: { ready?: () =>
       target: ".results > .tabs",
       before: on("Vessels"),
       title: "Vessels and cargoes",
-      body: <p>Every email becomes rows: <b>open vessels</b> on one tab, <b>cargo orders</b> (time charters marked TC) on the other. A ship in several emails is <b>one row</b>, with its latest position.</p>,
+      body: <p>Every email becomes rows: <b>open vessels</b> on one tab, <b>cargo orders</b> (time charters marked TC) on the other.</p>,
     },
     {
       target: ".results tbody tr:first-child",
@@ -53,18 +52,18 @@ export function tableSteps({ ready = () => {}, sample = false }: { ready?: () =>
       title: "Search, filter, export",
       body: <p><b>Search</b> by vessel, port or sender, <b>filter by zone</b> with the chips below, and <b>export to Excel</b> what you see.</p>,
     },
-    // Matches (left out of the live site while it's being tested: these steps then find nothing and are skipped).
+    // Matches (these steps find nothing and are skipped until there are both vessels and cargoes).
     {
-      target: ".track-picker",
-      before: on("Matches", pickerOpen),
-      title: "Matches: choose what to track",
-      body: <p>Track <b>cargoes</b> to find vessels for them, or <b>vessels</b> to find cargoes: tick them <b>one by one</b>, or track <b>a group</b>, like every Supramax cargo in ECSA.</p>,
+      target: ".tracking",
+      before: on("Matches"),
+      title: "Matches: choose what to match",
+      body: <p>Pick <b>Vessels for my cargoes</b> or <b>Cargoes for my vessels</b>. Tap a <b>size and zone</b>, like Supramax in ECSA, or open <b>pick one by one</b> below it. Matches appear underneath straight away.</p>,
     },
     {
-      target: ".tracking-body",
+      target: ".tracking .alert-settings",
       before: on("Matches", ...trackSampleCargoes),
-      title: "Tracking and alerts",
-      body: <p>Mail AI matches what you track <b>again whenever emails arrive</b>. Choose which matches <b>alert you</b>, and turn on <b>desktop alerts</b> if you like.</p>,
+      title: "Alerts",
+      body: <p>Mail AI matches again <b>whenever emails arrive</b>. Choose how good a match must be to <b>alert you</b>, for everything you match, and turn on <b>desktop alerts</b> if you like.</p>,
     },
     {
       target: "table.matches",
@@ -73,7 +72,7 @@ export function tableSteps({ ready = () => {}, sample = false }: { ready?: () =>
       body: (
         <p>
           Rated <b>Best fit</b>, <b>Strong</b>, <b>Good</b> or <b>Possible</b>, with <b>size, ballast and timing</b> each marked ✓ fits, ~ close or ? not known.
-          Search, filter by rating and export above; "How are matches found?" has the rules.
+          You see <b>Best fit</b> to start with: choose more under Show.
         </p>
       ),
     },

@@ -10,6 +10,7 @@
  * isn't a match; nor is one that can't be judged on more than one. Matches are ranked by how well they fit.
  */
 import type { Cargo } from "./extract";
+import { fmtK } from "./num";
 import { dateWindow } from "./dates";
 import { UNKNOWN } from "./zones";
 import type { VesselView } from "./VesselTable";
@@ -20,7 +21,7 @@ export type Check = { verdict: Verdict; text: string };
 export type Match = { vessel: VesselView; cargo: CargoView; size: Check; ballast: Check; timing: Check; ballastDays: [number, number] | null; score: number };
 
 const DAY = 864e5;
-const k = (n: number) => `${Math.round(n * 10) / 10}K`;
+const k = (n: number) => `${fmtK(n)}K`;
 
 // ── Size ────────────────────────────────────────────────────────────────
 
@@ -84,16 +85,16 @@ export function checkSize(dwt: number | null, c: Cargo): Check {
   if (w) {
     const [lo, hi] = w;
     const range = `${k(lo)}–${k(hi)}`;
-    if (dwt >= lo && dwt <= hi) return { verdict: "ok", text: `${dwt}K fits ${range}` };
-    if (dwt >= lo - 2 && dwt <= hi + 5) return { verdict: "near", text: `${dwt}K is just outside ${range}` };
-    return { verdict: "no", text: `${dwt}K is outside ${range}` };
+    if (dwt >= lo && dwt <= hi) return { verdict: "ok", text: `${fmtK(dwt)}K fits ${range}` };
+    if (dwt >= lo - 2 && dwt <= hi + 5) return { verdict: "near", text: `${fmtK(dwt)}K is just outside ${range}` };
+    return { verdict: "no", text: `${fmtK(dwt)}K is outside ${range}` };
   }
   const sizes = wantedSizes(c.vessel);
   if (!sizes.length) return { verdict: "unknown", text: "Size wanted not given" };
   const wanted = c.vessel!.split(",")[0].trim();
-  if (sizes.some(([lo, hi]) => dwt >= lo && dwt <= hi)) return { verdict: "ok", text: `${dwt}K fits ${wanted}` };
-  if (sizes.some(([lo, hi]) => dwt >= lo - 3 && dwt <= hi + 3)) return { verdict: "near", text: `${dwt}K is just outside ${wanted}` };
-  return { verdict: "no", text: `${dwt}K doesn't fit ${wanted}` };
+  if (sizes.some(([lo, hi]) => dwt >= lo && dwt <= hi)) return { verdict: "ok", text: `${fmtK(dwt)}K fits ${wanted}` };
+  if (sizes.some(([lo, hi]) => dwt >= lo - 3 && dwt <= hi + 3)) return { verdict: "near", text: `${fmtK(dwt)}K is just outside ${wanted}` };
+  return { verdict: "no", text: `${fmtK(dwt)}K doesn't fit ${wanted}` };
 }
 
 // ── Ballast ─────────────────────────────────────────────────────────────

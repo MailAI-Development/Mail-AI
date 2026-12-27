@@ -4,6 +4,7 @@
  * `start()` replays it (the "Take the tour" links).
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 export type TourStep = {
   /** CSS selector of what to highlight; a step whose target isn't on the page is skipped. No target: a card in the middle. */
@@ -31,7 +32,7 @@ const markSeen = (id: string, how: "done" | "skipped") => {
 };
 
 /** The tour for one page: `<Tour />` goes in the page, `start()` replays it. */
-export function useTour(id: string, steps: TourStep[], ready = true) {
+export function useTour(id: string, steps: TourStep[], ready = true, covers = "") {
   const [mode, setMode] = useState<"off" | "offer" | "on">("off");
   const [index, setIndex] = useState(0);
 
@@ -45,20 +46,36 @@ export function useTour(id: string, steps: TourStep[], ready = true) {
   const start = useCallback(() => (setIndex(0), setMode("on")), []);
   const finish = useCallback((how: "done" | "skipped") => (markSeen(id, how), setMode("off")), [id]);
 
-  const tour =
-    mode === "offer" ? (
-      <div className="tour-offer" role="dialog" aria-label="Walkthrough">
-        <p>
-          <b>New here?</b> Take a quick tour of how it works.
-        </p>
-        <div className="tour-actions">
-          <button className="link" onClick={() => finish("skipped")}>No thanks</button>
-          <button className="primary" onClick={start}>Show me</button>
+  // Always on screen: a "Take the tour" button in the top bar (App.tsx leaves a slot for it).
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById("tour-slot")), []);
+  const button =
+    slot && mode !== "on"
+      ? createPortal(
+          <button className="tour-btn" onClick={start} title="A short walkthrough of this page">
+            Take the tour
+          </button>,
+          slot,
+        )
+      : null;
+
+  const tour = (
+    <>
+      {button}
+      {mode === "offer" ? (
+        <div className="tour-offer" role="dialog" aria-label="Walkthrough">
+          <p className="tour-offer-title">New here?</p>
+          <p>Take a quick tour{covers ? `: ${covers}` : " of how it works"}.</p>
+          <div className="tour-actions">
+            <button className="link" onClick={() => finish("skipped")}>No thanks</button>
+            <button className="primary" onClick={start}>Take the tour</button>
+          </div>
         </div>
-      </div>
-    ) : mode === "on" ? (
-      <Steps steps={steps} index={index} setIndex={setIndex} onEnd={finish} />
-    ) : null;
+      ) : mode === "on" ? (
+        <Steps steps={steps} index={index} setIndex={setIndex} onEnd={finish} />
+      ) : null}
+    </>
+  );
 
   return { tour, start };
 }
@@ -89,8 +106,12 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
   const step = steps[index];
   const [box, setBox] = useState<Box | null>(null);
   const [card, setCard] = useState<{ top: number; left: number } | null>(null);
+  // The step the card shows: the last one whose target was found. Moving on, the card (and highlight) stay where they
+  // are until the next target turns up, then glide over to it with the new text.
+  const [shown, setShown] = useState(index);
   const cardRef = useRef<HTMLDivElement>(null);
-  const last = index === steps.length - 1;
+  const current = steps[shown] ?? step;
+  const last = shown === steps.length - 1;
 
   // Steps with nothing to point at are skipped (in the direction the person was going).
   const dir = useRef(1);
@@ -104,6 +125,7 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
   // it's looked up again every quarter second, so a tab that switches a moment later, scrolling or resizing are all followed.
   useLayoutEffect(() => {
     step.before?.();
+    if (!step.target) setShown(index);
     let el: Element | null = null;
     let waited = 0;
     let timer = 0;
@@ -120,6 +142,7 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
       const found = document.querySelector(step.target);
       if (found && found !== el) {
         el = found;
+        setShown(index);
         el.scrollIntoView({ block: "center", behavior: "smooth" });
       }
       if (!el) {
@@ -145,7 +168,8 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
 
-  // Put the card below the highlight if it fits, else above, else over it; kept on screen.
+  // Put the card below the highlight (centred on it) if it fits, else above; a highlight too big for either (a tall panel) gets the card
+  // in the bottom-right corner of the window, away from its heading and controls. Kept on screen.
   useLayoutEffect(() => {
     const c = cardRef.current;
     if (!c) return;
@@ -156,11 +180,11 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
     const m = 12;
     if (!box) return setCard({ top: Math.max(m, (vh - h) / 2), left: Math.max(m, (vw - w) / 2) });
     let top = box.top + box.height + m;
+    let left = Math.min(Math.max(m, box.left + (box.width - w) / 2), vw - w - m); // centred on the highlight
     if (top + h > vh - m) top = box.top - h - m;
-    if (top < m) top = Math.min(vh - h - m, Math.max(m, box.top + m));
-    const left = Math.min(Math.max(m, box.left), vw - w - m);
+    if (top < m) (top = Math.max(m, vh - h - 24)), (left = Math.max(m, vw - w - 24));
     setCard({ top, left });
-  }, [box, index]);
+  }, [box, shown]);
 
   useEffect(() => {
     cardRef.current?.focus();
@@ -175,25 +199,29 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
   }, [index]);
 
   return (
+    // The page underneath stays usable during the tour (try the highlighted part); only Next moves on.
     <div className="tour" aria-live="polite">
       {box ? <div className="tour-spot" style={box} /> : <div className="tour-dim" />}
       <div
         ref={cardRef}
         className="tour-card"
         role="dialog"
-        aria-label={step.title}
+        aria-label={current.title}
         tabIndex={-1}
         style={card ? { top: card.top, left: card.left } : { visibility: "hidden" }}
       >
-        <p className="tour-count">
-          {index + 1} of {steps.length}
-        </p>
-        <h2>{step.title}</h2>
-        <div className="tour-body">{step.body}</div>
+        {/* Keyed by step, so each step's text fades in as the card moves to it. */}
+        <div className="tour-text" key={shown}>
+          <p className="tour-count">
+            {shown + 1} of {steps.length}
+          </p>
+          <h2>{current.title}</h2>
+          <div className="tour-body">{current.body}</div>
+        </div>
         <div className="tour-actions">
           <button className="link" onClick={() => onEnd("skipped")}>{last ? "Close" : "Skip tour"}</button>
           <span>
-            {index > 0 && <button onClick={() => go(index - 1)}>Back</button>}
+            {shown > 0 && <button onClick={() => go(index - 1)}>Back</button>}
             <button className="primary" onClick={() => go(index + 1)}>{last ? "Done" : "Next"}</button>
           </span>
         </div>
