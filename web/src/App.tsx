@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AccountInfo } from "@azure/msal-browser";
 import { initAuth, renewSignIn, signIn, signOut, SignInNeeded } from "./auth";
 import { listFolders, listMessages, type Folder, type Message } from "./graph";
+import { FolderPicker, folderNames, initialFolders, saveFolders } from "./FolderPicker";
 import { extractEmail, looksRelevant, pool } from "./extract";
 import { loadZones } from "./zones";
 import { KEEP_OPTIONS, keepDays, keepSince, setKeepDays, VesselStore, type StoredEmail } from "./store";
@@ -102,7 +103,7 @@ function SignedOut({ onTry }: { onTry: () => void }) {
 function Workspace({ accountId }: { accountId: string }) {
   const [folders, setFolders] = useState<Folder[] | null>(null);
   const [folderErr, setFolderErr] = useState("");
-  const [folderId, setFolderId] = useState("");
+  const [folderIds, setFolderIds] = useState<string[]>([]);
   const [from, setFrom] = useState(day(new Date(Date.now() - 7 * 864e5)));
   const [to, setTo] = useState(day(new Date()));
   const [running, setRunning] = useState(false);
@@ -143,7 +144,7 @@ function Workspace({ accountId }: { accountId: string }) {
     listFolders()
       .then((fs) => {
         setFolders(fs);
-        setFolderId((fs.find((f) => f.depth === 0 && /^inbox$/i.test(f.name)) ?? fs[0])?.id ?? "");
+        setFolderIds(initialFolders(fs, accountId));
       })
       .catch((e) => setFolderErr(String(e.message || e)));
   }, []);
@@ -231,13 +232,16 @@ function Workspace({ accountId }: { accountId: string }) {
     try {
       const until = new Date(to + "T00:00:00");
       until.setDate(until.getDate() + 1); // "to" date is inclusive
-      for await (const page of listMessages(folderId, new Date(from + "T00:00:00"), until)) {
-        if (stop.current) break;
-        if (!(await take(page, p, false))) {
-          stop.current = true;
-          setListening(false);
+      for (const id of folderIds) {
+        for await (const page of listMessages(id, new Date(from + "T00:00:00"), until)) {
+          if (stop.current) break;
+          if (!(await take(page, p, false))) {
+            stop.current = true;
+            setListening(false);
+          }
+          bump();
         }
-        bump();
+        if (stop.current) break;
       }
     } catch (e) {
       if (e instanceof SignInNeeded) p.signIn = true;
@@ -252,10 +256,11 @@ function Workspace({ accountId }: { accountId: string }) {
     }
   }
 
-  // Listening: check the folder for new mail every minute while this tab is open, even in the background
+  // Listening: check the chosen folders for new mail every minute while this tab is open, even in the background
   // (browsers slow background timers to once a minute, which is all this needs).
   useEffect(() => {
-    if (!listening || !store || !folderId) return;
+    if (!listening || !store || !folderIds.length) return;
+    const ids = folderIds;
     let cancelled = false;
     // Catch up from the newest saved email (or the last hour), never further back than the keep window.
     const newest = emails.reduce((a, e) => (e.received > a ? e.received : a), "");
@@ -275,12 +280,17 @@ function Workspace({ accountId }: { accountId: string }) {
       const started = new Date();
       const p = newProgress();
       try {
-        for await (const page of listMessages(folderId, since, new Date(Date.now() + 864e5))) {
-          if (cancelled) break;
-          if (!(await take(page, p, true))) {
-            setListening(false);
-            break;
+        let limited = false;
+        for (const id of ids) {
+          for await (const page of listMessages(id, since, new Date(Date.now() + 864e5))) {
+            if (cancelled) break;
+            if (!(await take(page, p, true))) {
+              limited = true;
+              setListening(false);
+              break;
+            }
           }
+          if (cancelled || limited) break;
         }
         since = new Date(started.getTime() - 5 * 60e3); // overlap a little; already-seen emails are skipped for free
         setListenInfo((i) => ({ checked: started, found: i.found + p.found + p.cargoes, error: p.failed[0]?.error ?? "", signIn: p.signIn }));
@@ -306,7 +316,7 @@ function Workspace({ accountId }: { accountId: string }) {
       release();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listening, store, folderId]);
+  }, [listening, store, folderIds.join(",")]);
 
   // While the tab is in the background, show the count of new rows in its title.
   const unseenCount = useRef(0);
@@ -338,7 +348,7 @@ function Workspace({ accountId }: { accountId: string }) {
       title: "Choose what to read",
       body: (
         <p>
-          Pick the <b>folder</b> your lists arrive in and a <b>From–To date range</b> (both days included), then <b>Extract</b>. Other emails are skipped and{" "}
+          Pick the <b>folders</b> your lists arrive in and a <b>From–To date range</b> (both days included), then <b>Extract</b>. Other emails are skipped and{" "}
           <b>don't count</b> towards your daily limit, shown on the right.
         </p>
       ),
@@ -346,7 +356,7 @@ function Workspace({ accountId }: { accountId: string }) {
     {
       target: ".controls button.listen",
       title: "Listen for new emails",
-      body: <p>Leave the tab open and Mail AI checks the folder <b>every minute</b>, even in the background, <b>highlighting new rows</b> as they arrive.</p>,
+      body: <p>Leave the tab open and Mail AI checks your folders <b>every minute</b>, even in the background, <b>highlighting new rows</b> as they arrive.</p>,
     },
     {
       target: ".add-own",
@@ -364,24 +374,17 @@ function Workspace({ accountId }: { accountId: string }) {
 
   if (folderErr) return <p className="center">Couldn't read your mail folders: {folderErr}</p>;
 
-  const folderName = folders?.find((f) => f.id === folderId)?.name ?? "this folder";
+  const folderName = folderNames(folders, folderIds);
   const expired = status?.plan === "expired";
   const zoneProps: ZoneProps = { zonesReady, zoneVersion, onPortZone: () => setZoneVersion((v) => v + 1), rowZones, setRowZones, fresh, accountId };
 
   return (
     <main className="work">
       <section className="controls">
-        <label>
-          Folder
-          <select value={folderId} onChange={(e) => setFolderId(e.target.value)} disabled={!folders || running || listening}>
-            {!folders && <option>Loading folders…</option>}
-            {folders?.map((f) => (
-              <option key={f.id} value={f.id}>
-                {"  ".repeat(f.depth) + f.name} ({f.total})
-              </option>
-            ))}
-          </select>
-        </label>
+        <FolderPicker
+          folders={folders} value={folderIds} disabled={running || listening}
+          onChange={(ids) => (setFolderIds(ids), saveFolders(accountId, ids))}
+        />
         <label>
           From
           <input type="date" value={from} min={day(keepSince(keep))} max={to} onChange={(e) => setFrom(e.target.value)} disabled={running} />
@@ -393,14 +396,14 @@ function Workspace({ accountId }: { accountId: string }) {
         {running ? (
           <button onClick={() => (stop.current = true)}>Stop</button>
         ) : (
-          <button className="primary" onClick={scan} disabled={!folderId || !from || !to || !store || expired}>
+          <button className="primary" onClick={scan} disabled={!folderIds.length || !from || !to || !store || expired}>
             Extract from emails
           </button>
         )}
         <button
           className={listening ? "listen on" : "listen"} aria-pressed={listening}
           onClick={() => (setListening((l) => !l), setOfferListen(false), setListenInfo({ checked: null, found: 0, error: "", signIn: false }))}
-          disabled={!folderId || !store || expired}
+          disabled={!folderIds.length || !store || expired}
           title="Check for new emails every minute while this tab is open"
         >
           {listening ? <><Ping /> Listening</> : "Listen for new emails"}
@@ -444,7 +447,7 @@ function Workspace({ accountId }: { accountId: string }) {
         <section className="empty">
           <Wake />
           <p>No positions or cargo orders found in {progress.relevant ? `${progress.relevant} emails` : `${progress.checked} emails`}.</p>
-          <p className="muted small">Try a wider date range or another folder.</p>
+          <p className="muted small">Try a wider date range or more folders.</p>
         </section>
       )}
 
@@ -525,7 +528,7 @@ function ScanStatus({ p, running }: { p: Progress; running: boolean }) {
           <ul>{p.failed.map((f, i) => <li key={i}>{f.subject}: {f.error}</li>)}</ul>
         </details>
       )}
-      {!running && p.checked === 0 && <p className="muted">No emails in that folder and date range.</p>}
+      {!running && p.checked === 0 && <p className="muted">No emails in those folders and dates.</p>}
     </section>
   );
 }

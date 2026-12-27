@@ -96,6 +96,29 @@ input::placeholder { color: var(--hull-muted); }
 .add-own > .error { margin: var(--space-2) 0 0; }
 .controls label { display: flex; flex-direction: column; gap: 6px; font: var(--text-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--hull-muted); }
 .controls select { min-width: 280px; }
+/* Folders: a select-looking button that opens a list of checkboxes */
+.controls .field { display: flex; flex-direction: column; gap: 6px; font: var(--text-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--hull-muted); position: relative; }
+.folder-btn {
+  min-width: 280px; max-width: 360px; height: 36px; padding: 0 36px 0 var(--space-3); text-align: left; font: var(--text-body); letter-spacing: normal; text-transform: none;
+  border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: var(--chart-raised); color: var(--hull);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative;
+}
+.folder-btn::after { content: ""; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; margin-top: -6px; border: solid var(--hull-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.folder-btn[aria-expanded="true"]::after { margin-top: -2px; transform: rotate(-135deg); }
+.folder-menu {
+  position: absolute; z-index: 30; top: 100%; left: 0; margin: 4px 0 0; padding: var(--space-1) 0; list-style: none; min-width: 100%; max-width: 420px;
+  max-height: min(420px, 60vh); overflow-y: auto; background: var(--chart-raised); border: 1px solid var(--line-strong); border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px rgba(15, 30, 46, 0.14);
+}
+.folder-menu li { padding-right: var(--space-3); }
+.controls .folder-menu label {
+  flex-direction: row; align-items: center; gap: var(--space-2); padding: 6px 0; cursor: pointer;
+  font: var(--text-body); letter-spacing: normal; text-transform: none; color: var(--hull);
+}
+.folder-menu input[type="checkbox"] { height: auto; margin: 0; flex: none; }
+.folder-menu .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-menu .count { color: var(--hull-muted); font: var(--text-small); font-variant-numeric: tabular-nums; }
+.folder-menu li:hover { background: var(--chart-sunk); }
 
 /* Plan + usage, right side of the controls */
 .plan { margin-left: auto; display: flex; gap: var(--space-3); align-items: center; align-self: center; font: var(--text-small); }
@@ -299,6 +322,8 @@ kbd { font: 600 12px/1 var(--font-mono, ui-monospace, monospace); padding: 2px 5
   .bar { padding: 0 var(--space-4); }
   .work { padding: var(--space-4); }
   .controls select { min-width: 0; width: 100%; }
+  .folder-btn { min-width: 0; max-width: none; width: 100%; }
+  .controls .field { flex: 1 1 140px; }
   .controls label { flex: 1 1 140px; }
   .plan { margin-left: 0; width: 100%; }
 }
