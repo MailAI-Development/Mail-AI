@@ -224,7 +224,7 @@ function TrackPicker({ vessels, cargoes, tracking, side }: { vessels: VesselView
     <div className="track-picker">
       <section className="pick-group">
         <h4>
-          By size and zone <span className="muted">· every {one} that fits, including ones that arrive later</span>
+          By size and zone
           {group && <button className="link" onClick={() => tracking.setGroup(side, [], [])}>Clear filters</button>}
         </h4>
         <div className="chip-row">
