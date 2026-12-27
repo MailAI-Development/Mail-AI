@@ -405,12 +405,6 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
   const ordered = (side: Watch["side"]) => visible.filter((g) => g.side === side).sort((a, b) => best(b) - best(a) || b.shown.length - a.shown.length);
   const cargoGroups = ordered("cargo");
   const vesselGroups = ordered("vessel");
-  // How many cargoes or vessels are being matched on each side (a group counts every one it covers), not how many choices.
-  const covered = useMemo(() => ({
-    cargo: cargoes.filter((c) => tracking.watches.some((w) => coversCargo(w, c))).length,
-    vessel: vessels.filter((v) => tracking.watches.some((w) => coversVessel(w, v))).length,
-  }), [cargoes, vessels, tracking.watches]);
-  const count = (s: Watch["side"]) => covered[s];
 
   const panel = (
     <section className="tracking">
@@ -420,7 +414,6 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
           {(["cargo", "vessel"] as const).map((s) => (
             <button key={s} className={side === s ? "on" : ""} aria-pressed={side === s} onClick={() => setSide(s)}>
               {s === "cargo" ? "Vessels for my cargoes" : "Cargoes for my vessels"}
-              {count(s) > 0 && <span className="seg-count" title={`${plural(count(s), s === "cargo" ? "cargo" : "vessel", s === "cargo" ? "cargoes" : "vessels")} being matched`}>{count(s).toLocaleString()}</span>}
             </button>
           ))}
         </div>

@@ -89,8 +89,10 @@ input::placeholder { color: var(--hull-muted); }
 .controls {
   display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-end;
   padding: var(--space-4); background: var(--chart-raised);
-  border: 1px solid var(--line); border-radius: var(--radius-md);
+  border: 1px dashed var(--line-strong); border-radius: var(--radius-md); transition: border-color 0.15s, background 0.15s;
 }
+.add-own.over { border-color: var(--signal); background: var(--signal-soft); }
+.add-own > .error { margin: var(--space-2) 0 0; }
 .controls label { display: flex; flex-direction: column; gap: 6px; font: var(--text-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--hull-muted); }
 .controls select { min-width: 280px; }
 
@@ -403,7 +405,6 @@ button.more { display: block; margin: var(--space-6) auto 0; }
 .tracking > header h3 { margin: 0; font: var(--text-heading); font-size: 17px; color: var(--hull); }
 .tracking > header .seg { margin-right: auto; }
 .tracking > header .seg button { height: 32px; }
-.seg-count { margin-left: var(--space-2); font-variant-numeric: tabular-nums; opacity: 0.7; }
 .track-picker h4 { display: flex; gap: var(--space-2); align-items: baseline; flex-wrap: wrap; margin: var(--space-4) 0 var(--space-2); font: var(--text-small); font-weight: 600; color: var(--hull); }
 .track-picker h4 .muted { font-weight: 400; }
 .track-picker h4 .link { margin-left: auto; }
