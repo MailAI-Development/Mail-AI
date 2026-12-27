@@ -68,7 +68,7 @@ export function tableSteps({ ready = () => {}, sample = false }: { ready?: () =>
       body: (
         <p>
           Rated <b>Best fit</b>, <b>Strong</b>, <b>Good</b> or <b>Possible</b>, with <b>size, ballast and timing</b> each marked ✓ fits, ~ close or ? not known.
-          You see <b>Best fit</b> to start with: choose more under Show. "How are matches found?" has the rules.
+          You see <b>Best fit</b> to start with: choose more under Show.
         </p>
       ),
     },

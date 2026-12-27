@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from "react";
+import { fmtK } from "./num";
 import type { Cargo } from "./extract";
 import type { StoredEmail } from "./store";
 import { openDateKey } from "./dates";
@@ -16,7 +17,7 @@ const isTC = (c: Cargo) => c.kind === "time_charter";
 
 /** "30K", "30–32K", or null. */
 export const fmtQty = (c: Cargo) =>
-  c.qty_max_k == null ? null : c.qty_min_k != null && c.qty_min_k !== c.qty_max_k ? `${c.qty_min_k}–${c.qty_max_k}K` : `${c.qty_max_k}K`;
+  c.qty_max_k == null ? null : c.qty_min_k != null && fmtK(c.qty_min_k) !== fmtK(c.qty_max_k) ? `${fmtK(c.qty_min_k)}–${fmtK(c.qty_max_k)}K` : `${fmtK(c.qty_max_k)}K`;
 
 /**
  * The same order sent round by several brokers: same kind, commodity and route (first load and discharge place).

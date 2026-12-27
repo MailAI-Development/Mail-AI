@@ -162,7 +162,8 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
 
-  // Put the card below the highlight if it fits, else above, else over it; kept on screen.
+  // Put the card below the highlight if it fits, else above; a highlight too big for either (a tall panel) gets the card
+  // in the bottom-right corner of the window, away from its heading and controls. Kept on screen.
   useLayoutEffect(() => {
     const c = cardRef.current;
     if (!c) return;
@@ -173,9 +174,9 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
     const m = 12;
     if (!box) return setCard({ top: Math.max(m, (vh - h) / 2), left: Math.max(m, (vw - w) / 2) });
     let top = box.top + box.height + m;
+    let left = Math.min(Math.max(m, box.left), vw - w - m);
     if (top + h > vh - m) top = box.top - h - m;
-    if (top < m) top = Math.min(vh - h - m, Math.max(m, box.top + m));
-    const left = Math.min(Math.max(m, box.left), vw - w - m);
+    if (top < m) (top = Math.max(m, vh - h - 24)), (left = Math.max(m, vw - w - 24));
     setCard({ top, left });
   }, [box, index]);
 
@@ -192,7 +193,8 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
   }, [index]);
 
   return (
-    <div className="tour" aria-live="polite">
+    // Tapping anywhere outside the card moves on, like Next (the page underneath isn't clickable during the tour).
+    <div className="tour" aria-live="polite" onClick={(e) => !cardRef.current?.contains(e.target as Node) && go(index + 1)}>
       {box ? <div className="tour-spot" style={box} /> : <div className="tour-dim" />}
       <div
         ref={cardRef}

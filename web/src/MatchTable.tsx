@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { dwtWindow, MAX_SCORE, suitability, type Check, type Match } from "./match";
 import type { CargoView } from "./CargoTable";
 import { cargoKey, fmtQty } from "./CargoTable";
+import { fmtK } from "./num";
 import type { VesselView } from "./VesselTable";
 import { vesselKey } from "./VesselTable";
 import { UNKNOWN, zoneCodes } from "./zones";
@@ -19,7 +20,7 @@ import {
 } from "./tracking";
 
 const zone = (z: string) => (z && z !== UNKNOWN ? z : null);
-const k = (n: number) => `${Math.round(n * 10) / 10}K`;
+const k = (n: number) => `${fmtK(n)}K`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const has = (q: string, ...vals: unknown[]) => !q || vals.some((v) => v != null && v !== false && String(v).toUpperCase().includes(q));
 
@@ -94,7 +95,7 @@ function Suitability({ m, rank }: { m: Match; rank: number }) {
 
 const cargoName = (c: CargoView) =>
   [c.kind === "time_charter" ? "TC" : null, c.cargo ?? (c.kind === "time_charter" ? "Time charter" : "Cargo"), fmtQty(c), c.tolerance].filter(Boolean).join(" ");
-const vesselName = (v: VesselView) => [v.name, v.dwt_k != null && `${v.dwt_k}K`].filter(Boolean).join(" ");
+const vesselName = (v: VesselView) => [v.name, v.dwt_k != null && `${fmtK(v.dwt_k)}K`].filter(Boolean).join(" ");
 const Place = ({ name, z }: { name: string | null; z: string }) => (
   <>
     {name ?? "?"}
@@ -121,7 +122,7 @@ function CargoHead({ c, n, hidden }: { c: CargoView; n: number; hidden: number }
 
 /** The vessel you're finding cargoes for. */
 function VesselHead({ v, n, hidden }: { v: VesselView; n: number; hidden: number }) {
-  const size = [v.dwt_k != null && `${v.dwt_k}K DWT`, v.built && `built ${v.built}`].filter(Boolean).join(", ");
+  const size = [v.dwt_k != null && `${fmtK(v.dwt_k)}K DWT`, v.built && `built ${v.built}`].filter(Boolean).join(", ");
   return (
     <header>
       <h3>{v.name}</h3>
@@ -206,7 +207,7 @@ function TrackPicker({ vessels, cargoes, tracking, side }: { vessels: VesselView
   const items = useMemo(() => {
     if (side === "vessel")
       return vessels
-        .filter((v) => has(q, v.name, v.open_location, v.zone, v.open_date, v.from, v.subject, vesselSegment(v.dwt_k), v.dwt_k != null && `${v.dwt_k}K`))
+        .filter((v) => has(q, v.name, v.open_location, v.zone, v.open_date, v.from, v.subject, vesselSegment(v.dwt_k), v.dwt_k != null && `${fmtK(v.dwt_k)}K`))
         .map((v) => ({ key: vesselKey(v), label: vesselName(v), detail: [v.open_location, zone(v.zone), v.open_date, vesselSegment(v.dwt_k)].filter(Boolean).join(" · "), from: v.from }));
     return cargoes
       .filter((c) => has(q, c.cargo, c.account, c.load_location, c.discharge_location, c.zone, c.laycan, c.vessel, c.from, c.subject, ...cargoSegments(c)))
@@ -568,7 +569,7 @@ function MatchGroup({ g, tracking }: { g: Group; tracking: Tracking }) {
                   {forCargo ? (
                     <>
                       <td className="strong nowrap cut" title={m.vessel.name}>{m.vessel.name}{tracking.isNew(m) && <NewTag />}</td>
-                      <td className="num">{m.vessel.dwt_k != null ? `${m.vessel.dwt_k}K` : "–"}</td>
+                      <td className="num">{m.vessel.dwt_k != null ? `${fmtK(m.vessel.dwt_k)}K` : "–"}</td>
                       <td className="num">{m.vessel.built ?? "–"}</td>
                       <td className="cut" title={m.vessel.open_location ?? undefined}><Place name={m.vessel.open_location} z={m.vessel.zone} /></td>
                       <td className="cut" title={m.vessel.open_date ?? undefined}>{m.vessel.open_date ?? "–"}</td>
