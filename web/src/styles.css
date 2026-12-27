@@ -464,8 +464,10 @@ table.matches tr.top td.rank { color: var(--hull); font-weight: 600; }
 
 /* Cargo table: places can be long ("RIZHAO / QINGDAO / NINGBO"), so they wrap */
 table.cargo td.place { min-width: 140px; max-width: 220px; white-space: normal; }
-/* Cargo name, like the vessel name: one line, never squeezed by the other columns */
-table.cargo td:first-child { white-space: nowrap; min-width: 200px; }
+/* Cargo name: a set width, long names (PREPAINTED STEEL COILS) wrap rather than widening the column */
+table.cargo td:first-child { width: 190px; min-width: 190px; max-width: 190px; white-space: normal; line-height: 1.3; }
+table.cargo td:first-child .lead { display: flex; white-space: normal; padding: var(--space-1) 0; }
+table.cargo td:first-child .lead > button { flex: none; }
 .clip.narrow { max-width: 160px; }
 .kind {
   margin-right: var(--space-2); font: var(--text-label); letter-spacing: 0.06em; color: var(--hull-muted);
