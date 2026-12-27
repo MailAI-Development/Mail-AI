@@ -108,7 +108,7 @@ export function AddEmails({ store, disabled, onSaved, onLimit }: {
           <h2>Add emails from elsewhere</h2>
           <p className="muted small">
             Open the email, press <kbd>Ctrl</kbd>+<kbd>A</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd>, then <kbd>Ctrl</kbd>+<kbd>V</kbd> on this page, or drag and drop
-            or choose saved <b>.msg</b> or <b>.eml</b> files. They're matched with the rest.
+            or choose saved <b>.msg</b> or <b>.eml</b> files. They're automatically matched.
           </p>
         </div>
         <button onClick={() => fileInput.current?.click()} disabled={!store || disabled}>Choose files</button>
