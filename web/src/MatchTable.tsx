@@ -364,6 +364,8 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
 }) {
   const [query, setQuery] = useKept("matches:query", "");
   const [side, setSide] = useKept<Watch["side"]>("matches:side", "cargo");
+  // Which results are shown: a tab each. Follows the choice above when that changes, and can be switched on its own.
+  const [view, setView] = useKept<Watch["side"]>("matches:view", "cargo");
   const [pages, setPages] = useState({ cargo: 1, vessel: 1 });
   // Leaving the tab: matches seen so far are no longer "new".
   const markViewed = useRef(tracking.markViewed);
@@ -412,7 +414,7 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
         <h3>Choose what to match</h3>
         <div className="seg" role="group" aria-label="What to find">
           {(["cargo", "vessel"] as const).map((s) => (
-            <button key={s} className={side === s ? "on" : ""} aria-pressed={side === s} onClick={() => setSide(s)}>
+            <button key={s} className={side === s ? "on" : ""} aria-pressed={side === s} onClick={() => (setSide(s), setView(s))}>
               {s === "cargo" ? "Vessels for my cargoes" : "Cargoes for my vessels"}
             </button>
           ))}
@@ -436,13 +438,20 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
       </>
     );
 
-  const exportRows = [...cargoGroups, ...vesselGroups].flatMap((g) => g.shown.map((m, i) => ({ ...m, rank: i + 1 })));
+  const exportRows = (view === "cargo" ? cargoGroups : vesselGroups).flatMap((g) => g.shown.map((m, i) => ({ ...m, rank: i + 1 })));
   const level = LEVELS.find(([n]) => n === tracking.showMin)?.[1].toLowerCase() ?? "this level";
   // Tracked cargoes or vessels left out by the Show level: they have matches, just none this good.
   const weaker = (s: Watch["side"]) => groups.filter((g) => g.side === s && g.all.length && !g.shown.length);
-  const section = (s: Watch["side"], title: string, list: Group[]) => {
+  const section = (s: Watch["side"], list: Group[]) => {
     const hidden = q ? [] : weaker(s);
-    if (!list.length && !hidden.length) return null;
+    if (!list.length && !hidden.length)
+      return (
+        <p className="muted tab-empty">
+          {q ? "No matches for that search." : !tracking.watches.some((w) => w.side === s)
+            ? `Nothing chosen here yet: choose ${s === "cargo" ? "Vessels for my cargoes" : "Cargoes for my vessels"} above.`
+            : `No matches shown at ${level} yet. Try showing more under Show.`}
+        </p>
+      );
     const n = pages[s] * PAGE;
     const [one, many] = nouns(s);
     // The level that would bring them in: the best of their best matches.
@@ -450,7 +459,6 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
     const reveal = hidden.length ? LEVELS.find(([lv]) => lv <= top) : undefined;
     return (
       <>
-        <h2 className="match-section">{title} <span className="muted">{plural(list.length, one, many)}</span></h2>
         {hidden.length > 0 && reveal && (
           <p className="notice hidden-by-level small">
             <span>
@@ -475,6 +483,16 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
     <>
       {panel}
 
+      <div className="tabs inner match-tabs" role="tablist" aria-label="Matches">
+        {(["cargo", "vessel"] as const).map((t) => {
+          const list = t === "cargo" ? cargoGroups : vesselGroups;
+          return (
+            <button key={t} role="tab" aria-selected={view === t} className={view === t ? "tab on" : "tab"} onClick={() => setView(t)}>
+              {t === "cargo" ? "Vessels for your cargoes" : "Cargoes for your vessels"} <span>{list.length.toLocaleString()}</span>
+            </button>
+          );
+        })}
+      </div>
       <div className="results-bar matches-bar">
         <input className="filter" placeholder="Search matches: vessel, cargo, port, zone, charterer…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search matches" />
         <label className="small">
@@ -489,13 +507,7 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
       </div>
       <HowMatched />
 
-      {!cargoGroups.length && !vesselGroups.length && (q || (!weaker("cargo").length && !weaker("vessel").length)) && (
-        <p className="muted tab-empty">
-          {q ? "No matches for that search." : `No matches shown at ${level} yet. Try showing more under Show.`}
-        </p>
-      )}
-      {section("cargo", "Vessels for your cargoes", cargoGroups)}
-      {section("vessel", "Cargoes for your vessels", vesselGroups)}
+      {section(view, view === "cargo" ? cargoGroups : vesselGroups)}
     </>
   );
 }

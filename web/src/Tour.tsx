@@ -53,7 +53,7 @@ export function useTour(id: string, steps: TourStep[], ready = true, covers = ""
     slot && mode !== "on"
       ? createPortal(
           <button className="tour-btn" onClick={start} title="A short walkthrough of this page">
-            <span aria-hidden="true">?</span> Take the tour
+            Take the tour
           </button>,
           slot,
         )

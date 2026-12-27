@@ -385,7 +385,6 @@ tbody tr.sighting td:first-child { padding-left: var(--space-6); }
 .how dt { color: var(--hull); font-weight: 600; }
 .how dd { margin: 0; }
 .match-group { margin-top: var(--space-6); }
-.match-section .muted { font: var(--text-small); margin-left: var(--space-2); }
 /* Footer strip of a match table: lined up with the first column, and staying put when the table scrolls sideways. */
 .table-wrap .show-all {
   position: sticky; left: 0; display: flex; align-items: center; height: 36px; padding: 0 var(--space-3);
@@ -436,7 +435,9 @@ button.more { display: block; margin: var(--space-6) auto 0; }
 .watch-list .kind { font: var(--text-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--hull-muted); }
 .watch-list label { display: inline-flex; gap: var(--space-1); align-items: center; white-space: nowrap; }
 .matches-bar label { display: inline-flex; gap: var(--space-2); align-items: center; white-space: nowrap; }
-.match-section { margin: var(--space-8) 0 0; font: var(--text-heading); font-size: 20px; color: var(--hull); }
+/* Vessels for your cargoes / Cargoes for your vessels */
+.match-tabs { margin-top: var(--space-6); }
+.match-tabs .tab { font-size: 15px; }
 .new-tag {
   margin-left: var(--space-2); padding: 1px 6px; border-radius: var(--radius-sm); font: var(--text-label); letter-spacing: 0.06em;
   text-transform: uppercase; background: var(--signal-soft); color: var(--signal-ink);
@@ -495,10 +496,6 @@ th[data-drop="after"] { box-shadow: inset -2px 0 0 var(--hull); }
   border: 1px solid transparent; border-radius: 999px;
 }
 .tour-btn:hover:not(:disabled) { background: var(--signal-soft); border-color: var(--signal); }
-.tour-btn span {
-  display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%;
-  background: var(--signal); color: var(--on-signal); font-size: 11px; font-weight: 700;
-}
 .tour-offer p, .listen-offer p { margin: 0; }
 .listen-offer {
   position: fixed; right: var(--space-6); bottom: var(--space-6); z-index: 50; width: min(360px, calc(100vw - 32px));
