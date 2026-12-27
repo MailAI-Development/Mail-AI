@@ -38,7 +38,7 @@ export function tableSteps({ ready = () => {}, sample = false }: { ready?: () =>
       target: ".results > .tabs",
       before: on("Vessels"),
       title: "Vessels and cargoes",
-      body: <p>Every email becomes rows: <b>open vessels</b> on one tab, <b>cargo orders</b> (time charters marked TC) on the other. A ship in several emails is <b>one row</b>, with its latest position.</p>,
+      body: <p>Every email becomes rows: <b>open vessels</b> on one tab, <b>cargo orders</b> (time charters marked TC) on the other.</p>,
     },
     {
       target: ".results tbody tr:first-child",
