@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mail AI · Vessels matched to your cargoes, from your inbox</title>
-  <meta name="description" content="Mail AI reads shipbrokers' position lists and cargo orders and matches them: for every cargo, the open vessels that fit on size, ballast and timing, ranked from Best fit down. It keeps matching as new emails arrive." />
-  <meta property="og:title" content="Mail AI · Vessels matched to your cargoes, from your inbox" />
-  <meta property="og:description" content="For every cargo in your inbox, the open vessels that fit, ranked on size, ballast and timing. For shipbrokers." />
+  <title>Mail AI · Vessels for your cargoes, cargoes for your vessels</title>
+  <meta name="description" content="Mail AI reads shipbrokers' position lists and cargo orders and matches them both ways: the open vessels that fit each cargo, and the cargoes that suit each vessel, ranked on size, ballast and timing. It keeps matching as new emails arrive." />
+  <meta property="og:title" content="Mail AI · Vessels for your cargoes, cargoes for your vessels" />
+  <meta property="og:description" content="The vessels that fit your cargoes and the cargoes that suit your vessels, ranked on size, ballast and timing. For shipbrokers." />
   <meta name="theme-color" content="#f4f1ea" />
   <link rel="icon" type="image/svg+xml" href="brand/logos/mailai-mark.svg" />
   <script>try { if (localStorage.getItem('mailai-theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}</script>
@@ -44,10 +44,10 @@
   <main>
     <section class="hero">
       <div class="wrap">
-        <h1 class="display">Vessels matched to your cargoes, straight from your inbox.</h1>
+        <h1 class="display">Vessels for your cargoes, cargoes for your vessels, straight from your inbox.</h1>
         <p class="lede">
-          Mail AI reads the position lists and cargo orders in your mailbox and matches them. For every cargo you're working,
-          the open vessels that fit on size, ballast and timing, ranked from Best fit down, and it keeps matching as new lists come in.
+          Mail AI reads the position lists and cargo orders in your mailbox and matches them both ways: the open vessels that fit
+          each of your cargoes, and the cargoes that suit each of your vessels. Ranked on size, ballast and timing from Best fit down, and matched again as new lists come in.
         </p>
         <div class="ctas">
           <a class="btn primary" href="/app/">Start free trial</a>
@@ -55,10 +55,11 @@
         </div>
         <p class="facts">Free for 7 days, no card needed. Works with Microsoft 365 and Outlook.com.</p>
 
-        <figure class="preview" aria-label="Example: vessels matched to a cargo order, from a week of emails">
+        <figure class="preview" aria-label="Example: vessels matched to a cargo and cargoes matched to a vessel, from a week of emails">
           <div class="preview-bar">
             <span class="preview-tabs" role="tablist" aria-label="Example tables">
-              <button type="button" role="tab" aria-selected="true" data-preview="matches">Matches <span>14</span></button>
+              <button type="button" role="tab" aria-selected="true" data-preview="matches">Vessels for cargoes <span>14</span></button>
+              <button type="button" role="tab" aria-selected="false" data-preview="matches-c">Cargoes for vessels <span>9</span></button>
               <button type="button" role="tab" aria-selected="false" data-preview="vessels">Vessels <span>38</span></button>
               <button type="button" role="tab" aria-selected="false" data-preview="cargoes">Cargoes <span>21</span></button>
             </span>
@@ -70,6 +71,9 @@
             </span>
             <span class="chips match-for" aria-hidden="true" data-panel="matches">
               Vessels for <b>ROCK PHOSPHATE 35K</b> · JORF LASFAR → SAMSUN · 8-11 DEC
+            </span>
+            <span class="chips match-for" aria-hidden="true" data-panel="matches-c" hidden>
+              Cargoes for <b>LUNA MARIS 43K</b> · open VALENCIA · 5-9 DEC
             </span>
           </div>
           <div class="scroll" data-panel="cargoes" hidden>
@@ -99,6 +103,19 @@
               </tbody>
             </table>
           </div>
+          <div class="scroll" data-panel="matches-c" hidden>
+            <table class="positions">
+              <thead>
+                <tr><th class="num">#</th><th>Suitability</th><th>Cargo</th><th>Load</th><th>Laycan</th><th>Size</th><th>Ballast</th><th>Timing</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="num">1</td><td class="suit best">Best fit</td><td class="vessel">ROCK PHOSPHATE 35K</td><td>JORF LASFAR<span class="cc">W.MED</span></td><td class="tabular">8-11 DEC</td><td class="fit ok">✓ 43K fits</td><td class="fit ok">✓ Same zone, 0–4 days</td><td class="fit ok">✓ Arrives 5–9 DEC</td></tr>
+                <tr class="selected"><td class="num">2</td><td class="suit best">Best fit</td><td class="vessel">WHEAT 40K</td><td>TARRAGONA<span class="cc">W.MED</span></td><td class="tabular">6-12 DEC</td><td class="fit ok">✓ 43K fits</td><td class="fit ok">✓ Same zone, 0–2 days</td><td class="fit ok">✓ Arrives 5–11 DEC</td></tr>
+                <tr><td class="num">3</td><td class="suit">Strong</td><td class="vessel">UREA 38K</td><td>ANTWERP<span class="cc">CONTI</span></td><td class="tabular">12-18 DEC</td><td class="fit ok">✓ 43K fits</td><td class="fit ok">✓ 5–7 days</td><td class="fit ok">✓ Arrives 10–16 DEC</td></tr>
+                <tr><td class="num">4</td><td class="suit">Good</td><td class="vessel">STEEL COILS 32K</td><td>ISKENDERUN<span class="cc">E.MED</span></td><td class="tabular">8-12 DEC</td><td class="fit ok">✓ 43K fits</td><td class="fit ok">✓ 4–6 days</td><td class="fit near">~ Arrives 9–15 DEC, late</td></tr>
+              </tbody>
+            </table>
+          </div>
           <div class="scroll" data-panel="vessels" hidden>
             <table class="positions">
               <thead>
@@ -123,7 +140,7 @@
       <div class="wrap">
         <div class="section-head">
           <h2 class="title">Matched on what you'd check first</h2>
-          <p>Every vessel in your lists is checked against every cargo you're working, again each time new emails come in.</p>
+          <p>Work from your cargoes or from your vessels. Each one is checked against the other side of your lists, and again each time new emails come in.</p>
         </div>
         <ol class="steps checks">
           <li>
@@ -144,7 +161,7 @@
           <li>
             <span class="n">RANKING</span>
             <h3>Best fit first</h3>
-            <p>Each match is rated Best fit, Strong, Good or Possible, so the vessels worth a call are at the top.</p>
+            <p>Each match is rated Best fit, Strong, Good or Possible, so the vessels or cargoes worth a call are at the top.</p>
           </li>
         </ol>
       </div>
@@ -212,7 +229,7 @@
           <li>
             <span class="n">04</span>
             <h3>Work the matches</h3>
-            <p>The vessels that fit each cargo, ranked from Best fit down. Mail AI matches again as new lists arrive and alerts you to good ones.</p>
+            <p>The vessels that fit each cargo, or the cargoes that suit each vessel, ranked from Best fit down. Mail AI matches again as new lists arrive and alerts you to good ones.</p>
           </li>
         </ol>
       </div>

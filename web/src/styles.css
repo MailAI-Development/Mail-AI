@@ -394,6 +394,10 @@ tbody tr.sighting td:first-child { padding-left: var(--space-6); }
 }
 table.matches { table-layout: fixed; min-width: 1180px; }
 table.matches td.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long name is cut, but its New tag always shows in full. */
+table.matches .named { display: flex; align-items: center; min-width: 0; }
+table.matches .named .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+table.matches .named .new-tag { flex: none; }
 /* Size, ballast and timing share what's left and wrap rather than being cut off. */
 table.matches .fit { display: inline-block; white-space: normal; padding: var(--space-1) 0; line-height: 1.35; }
 .notice.hidden-by-level { margin: var(--space-3) 0 0; }

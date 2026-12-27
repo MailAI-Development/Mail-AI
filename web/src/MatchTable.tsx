@@ -327,7 +327,7 @@ function DesktopAlerts({ tracking }: { tracking: Tracking }) {
 type Group = { key: string; side: Watch["side"]; item: VesselView | CargoView; all: Match[]; shown: Match[] };
 
 // Column widths (px; null shares what's left): rank, suitability, then the other side's details, then size, ballast, timing.
-const CARGO_COLS = [44, 150, 160, 60, 60, 170, 100, null, null, null];
+const CARGO_COLS = [44, 150, 200, 60, 60, 170, 100, null, null, null];
 const VESSEL_COLS = [44, 150, 200, 210, 96, 120, null, null, null];
 
 const TIER: Record<number, string> = { 6: "Best fit", 5: "Strong", 4: "Good" };
@@ -534,7 +534,7 @@ function MatchGroup({ g, tracking }: { g: Group; tracking: Tracking }) {
                   <Suitability m={m} rank={i + 1} />
                   {forCargo ? (
                     <>
-                      <td className="strong nowrap cut" title={m.vessel.name}>{m.vessel.name}{tracking.isNew(m) && <NewTag />}</td>
+                      <td className="strong nowrap cut" title={m.vessel.name}><span className="named"><span className="nm">{m.vessel.name}</span>{tracking.isNew(m) && <NewTag />}</span></td>
                       <td className="num">{m.vessel.dwt_k != null ? `${fmtK(m.vessel.dwt_k)}K` : "–"}</td>
                       <td className="num">{m.vessel.built ?? "–"}</td>
                       <td className="cut" title={m.vessel.open_location ?? undefined}><Place name={m.vessel.open_location} z={m.vessel.zone} /></td>
@@ -542,7 +542,7 @@ function MatchGroup({ g, tracking }: { g: Group; tracking: Tracking }) {
                     </>
                   ) : (
                     <>
-                      <td className="strong nowrap cut" title={cargoName(m.cargo)}>{cargoName(m.cargo)}{tracking.isNew(m) && <NewTag />}</td>
+                      <td className="strong nowrap cut" title={cargoName(m.cargo)}><span className="named"><span className="nm">{cargoName(m.cargo)}</span>{tracking.isNew(m) && <NewTag />}</span></td>
                       <td className="cut" title={`${m.cargo.load_location ?? "?"} → ${m.cargo.discharge_location ?? "?"}`}><Place name={m.cargo.load_location} z={m.cargo.zone} /> → {m.cargo.discharge_location ?? "?"}</td>
                       <td className="cut" title={m.cargo.laycan ?? undefined}>{m.cargo.laycan ?? "–"}</td>
                       <td className="cut" title={m.cargo.account ?? undefined}>{m.cargo.account ?? "–"}</td>
