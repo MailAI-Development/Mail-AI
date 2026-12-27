@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mail AI · Vessels and cargoes, out of your inbox</title>
-  <meta name="description" content="Mail AI reads shipbrokers' position lists and cargo orders, turns them into two clean tables of open vessels and cargoes, and matches vessels to cargoes by size, ballast and timing. Export to Excel." />
-  <meta property="og:title" content="Mail AI · Vessels and cargoes, out of your inbox" />
-  <meta property="og:description" content="Every open vessel and cargo order from your inbox, in two tables, matched to each other. For shipbrokers." />
+  <title>Mail AI · Vessels matched to your cargoes, from your inbox</title>
+  <meta name="description" content="Mail AI reads shipbrokers' position lists and cargo orders and matches them: for every cargo, the open vessels that fit on size, ballast and timing, ranked from Best fit down. It keeps matching as new emails arrive." />
+  <meta property="og:title" content="Mail AI · Vessels matched to your cargoes, from your inbox" />
+  <meta property="og:description" content="For every cargo in your inbox, the open vessels that fit, ranked on size, ballast and timing. For shipbrokers." />
   <meta name="theme-color" content="#f4f1ea" />
   <link rel="icon" type="image/svg+xml" href="brand/logos/mailai-mark.svg" />
   <script>try { if (localStorage.getItem('mailai-theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}</script>
@@ -28,6 +28,7 @@
       </a>
       <nav aria-label="Main">
         <a href="/app/?try&amp;sample">Try it</a>
+        <a href="#matching">Matching</a>
         <a href="#demo">Demo</a>
         <a href="#pricing">Pricing</a>
         <a href="#contact">Contact</a>
@@ -43,11 +44,10 @@
   <main>
     <section class="hero">
       <div class="wrap">
-        <h1 class="display">Vessels and cargoes, out of your inbox.</h1>
+        <h1 class="display">Vessels matched to your cargoes, straight from your inbox.</h1>
         <p class="lede">
-          Mail AI reads the position lists and cargo orders in your mailbox and sorts them into two tables:
-          open vessels with their open port and date, and cargoes with their load and discharge ports and laycan.
-          Then it matches them, ranking the vessels that fit each cargo by size, ballast and timing.
+          Mail AI reads the position lists and cargo orders in your mailbox and matches them. For every cargo you're working,
+          the open vessels that fit on size, ballast and timing, ranked from Best fit down, and it keeps matching as new lists come in.
         </p>
         <div class="ctas">
           <a class="btn primary" href="/app/">Start free trial</a>
@@ -55,20 +55,20 @@
         </div>
         <p class="facts">Free for 7 days, no card needed. Works with Microsoft 365 and Outlook.com.</p>
 
-        <figure class="preview" aria-label="Example: positions and cargo orders extracted from a week of emails">
+        <figure class="preview" aria-label="Example: vessels matched to a cargo order, from a week of emails">
           <div class="preview-bar">
             <span class="preview-tabs" role="tablist" aria-label="Example tables">
-              <button type="button" role="tab" aria-selected="true" data-preview="vessels">Vessels <span>38</span></button>
+              <button type="button" role="tab" aria-selected="true" data-preview="matches">Matches <span>14</span></button>
+              <button type="button" role="tab" aria-selected="false" data-preview="vessels">Vessels <span>38</span></button>
               <button type="button" role="tab" aria-selected="false" data-preview="cargoes">Cargoes <span>21</span></button>
-              <button type="button" role="tab" aria-selected="false" data-preview="matches">Matches <span>14</span></button>
             </span>
-            <span class="chips" aria-hidden="true" data-panel="vessels">
+            <span class="chips" aria-hidden="true" data-panel="vessels" hidden>
               <span class="chip">FE 12</span><span class="chip on">E.MED 9</span><span class="chip">SEAS 7</span><span class="chip">CONTI 5</span>
             </span>
             <span class="chips" aria-hidden="true" data-panel="cargoes" hidden>
               <span class="chip on">ECSA 6</span><span class="chip">E.MED 5</span><span class="chip">W.MED 4</span><span class="chip">SEAS 3</span>
             </span>
-            <span class="chips match-for" aria-hidden="true" data-panel="matches" hidden>
+            <span class="chips match-for" aria-hidden="true" data-panel="matches">
               Vessels for <b>ROCK PHOSPHATE 35K</b> · JORF LASFAR → SAMSUN · 8-11 DEC
             </span>
           </div>
@@ -86,7 +86,7 @@
               </tbody>
             </table>
           </div>
-          <div class="scroll" data-panel="matches" hidden>
+          <div class="scroll" data-panel="matches">
             <table class="positions">
               <thead>
                 <tr><th class="num">#</th><th>Suitability</th><th>Vessel</th><th>Open</th><th>Size</th><th>Ballast</th><th>Timing</th></tr>
@@ -99,7 +99,7 @@
               </tbody>
             </table>
           </div>
-          <div class="scroll" data-panel="vessels">
+          <div class="scroll" data-panel="vessels" hidden>
             <table class="positions">
               <thead>
                 <tr><th>Vessel</th><th class="num">DWT</th><th class="num">Built</th><th>Open</th><th>Zone</th><th>Date</th><th>Received</th></tr>
@@ -118,6 +118,37 @@
     </section>
 
     <div class="wake" aria-hidden="true"><svg width="120" height="14" viewBox="0 0 120 14"><polyline points="2,2 12,11 22,2"/><polyline points="26,2 36,11 46,2"/><polyline points="50,2 60,11 70,2"/><polyline points="74,2 84,11 94,2"/><polyline points="98,2 108,11 118,2"/></svg></div>
+
+    <section class="block" id="matching">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 class="title">Matched on what you'd check first</h2>
+          <p>Every vessel in your lists is checked against every cargo you're working, again each time new emails come in.</p>
+        </div>
+        <ol class="steps checks">
+          <li>
+            <span class="n">SIZE</span>
+            <h3>Does it fit the cargo?</h3>
+            <p>DWT against the quantity and its tolerance: 50,000 mt 10% MOLOO takes 46.5–65K DWT. Time charters go by the size wanted.</p>
+          </li>
+          <li>
+            <span class="n">BALLAST</span>
+            <h3>How far away is it?</h3>
+            <p>Days from its open zone to the load zone. Up to 10 days fits; long ballasts are marked, and ones that clearly don't work are left out.</p>
+          </li>
+          <li>
+            <span class="n">TIMING</span>
+            <h3>Can it make the laycan?</h3>
+            <p>Open date plus ballast against the laycan. Inside it fits; a little early or up to 3 days late is close.</p>
+          </li>
+          <li>
+            <span class="n">RANKING</span>
+            <h3>Best fit first</h3>
+            <p>Each match is rated Best fit, Strong, Good or Possible, so the vessels worth a call are at the top.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
 
     <section class="block" id="demo">
       <div class="wrap">
@@ -170,18 +201,18 @@
           </li>
           <li>
             <span class="n">02</span>
-            <h3>Pick a folder and dates</h3>
-            <p>Choose the folder to read and how far back to look. Emails that aren't position lists or cargo orders are skipped.</p>
+            <h3>Read your lists</h3>
+            <p>Pick a folder and dates. Every open vessel and cargo order goes into its own table, sorted into zones. Other emails are skipped.</p>
           </li>
           <li>
             <span class="n">03</span>
-            <h3>Get two tables</h3>
-            <p>Open vessels and cargo orders each get their own table, sorted into zones. You can export either to Excel whenever you need to.</p>
+            <h3>Choose what to match</h3>
+            <p>Tap a size and zone, like every Supramax cargo in ECSA, or pick the cargoes and vessels you're working.</p>
           </li>
           <li>
             <span class="n">04</span>
-            <h3>See the matches</h3>
-            <p>Choose what to match, a size and zone or specific cargoes and vessels. Mail AI ranks the matches from Best fit down and keeps matching as emails arrive.</p>
+            <h3>Work the matches</h3>
+            <p>The vessels that fit each cargo, ranked from Best fit down. Mail AI matches again as new lists arrive and alerts you to good ones.</p>
           </li>
         </ol>
       </div>
@@ -192,12 +223,12 @@
       <div class="wrap split">
         <h2 class="title">What you get</h2>
         <ul class="points">
+          <li>Vessels matched to your cargoes and cargoes to your vessels, ranked by size, ballast and timing</li>
+          <li>Alerts for good new matches as emails arrive, on screen or on your desktop</li>
           <li>Every open vessel, with its DWT, build year, open port and date</li>
           <li>Every cargo order, with its quantity, load and discharge ports, laycan and commission</li>
           <li>Ports sorted into zones, from FE and SEAS to W.MED and CONTI</li>
           <li>The same vessel or cargo from several brokers shown once</li>
-          <li>Vessels matched to your cargoes and cargoes to your vessels, ranked by size, ballast and timing</li>
-          <li>Alerts for good new matches as emails arrive, on screen or on your desktop</li>
           <li>Lists sent to you outside your inbox added by copy and paste</li>
           <li>An Excel export with filters, ready to work from</li>
         </ul>
@@ -251,16 +282,16 @@
         </div>
         <div class="faq">
           <details>
+            <summary>How does matching work?</summary>
+            <p>Choose the cargoes or vessels you're working, by size and zone (every Supramax cargo in ECSA, say) or one by one. Mail AI checks each against the other side of your tables on three things: the vessel's size against the quantity and tolerance, the ballast from its open zone, and whether it arrives within the laycan. Each match is rated Best fit, Strong, Good or Possible, and it runs again whenever new emails come in. It all happens in your browser.</p>
+          </details>
+          <details>
             <summary>Which email accounts work?</summary>
             <p>Any Microsoft account: Microsoft 365 work accounts and Outlook.com. It works with classic Outlook, the new Outlook and Outlook on the web, because Mail AI reads your mail through Microsoft's own sign-in, not through an app on your PC.</p>
           </details>
           <details>
             <summary>What can Mail AI see, and is anything stored?</summary>
             <p>Mail AI asks Microsoft for read-only access to your mail. It reads the folder and dates you pick, sends the text of position lists and cargo orders for extraction, and shows you the results. Email content isn't stored on our server. The <a href="privacy.html">privacy page</a> has the details.</p>
-          </details>
-          <details>
-            <summary>How does matching work?</summary>
-            <p>Choose the cargoes or vessels you're working, by size and zone (every Supramax cargo in ECSA, say) or one by one. Mail AI checks each against the other side of your tables on three things: the vessel's size against the quantity and tolerance, the ballast from its open zone, and whether it arrives within the laycan. Each match is rated Best fit, Strong, Good or Possible, and it runs again whenever new emails come in. It all happens in your browser.</p>
           </details>
           <details>
             <summary>Do I need to install anything?</summary>
