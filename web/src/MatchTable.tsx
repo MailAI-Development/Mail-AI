@@ -134,9 +134,9 @@ function VesselHead({ v, n, hidden }: { v: VesselView; n: number; hidden: number
 }
 
 /** What the checks do, folded away until asked for. */
-function HowMatched() {
+function HowMatched({ bottom = false }: { bottom?: boolean }) {
   return (
-    <details className="how">
+    <details className={bottom ? "how bottom" : "how"}>
       <summary>How are matches found?</summary>
       <p>
         Each vessel or cargo you track is checked against every cargo or vessel in your emails, again each time new emails come in.
@@ -505,9 +505,9 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
           Export to Excel
         </button>
       </div>
-      <HowMatched />
-
       {section(view, view === "cargo" ? cargoGroups : vesselGroups)}
+
+      <HowMatched bottom />
     </>
   );
 }
