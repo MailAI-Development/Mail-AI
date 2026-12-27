@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Mail AI · Vessels and cargoes, out of your inbox</title>
-  <meta name="description" content="Mail AI reads shipbrokers' position lists and cargo orders and turns them into two clean tables: open vessels and cargoes, with ports sorted into zones. Export to Excel." />
+  <meta name="description" content="Mail AI reads shipbrokers' position lists and cargo orders, turns them into two clean tables of open vessels and cargoes, and matches vessels to cargoes by size, ballast and timing. Export to Excel." />
   <meta property="og:title" content="Mail AI · Vessels and cargoes, out of your inbox" />
-  <meta property="og:description" content="Every open vessel and cargo order from your inbox, in two tables. For shipbrokers." />
+  <meta property="og:description" content="Every open vessel and cargo order from your inbox, in two tables, matched to each other. For shipbrokers." />
   <meta name="theme-color" content="#f4f1ea" />
   <link rel="icon" type="image/svg+xml" href="brand/logos/mailai-mark.svg" />
   <script>try { if (localStorage.getItem('mailai-theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}</script>
@@ -47,6 +47,7 @@
         <p class="lede">
           Mail AI reads the position lists and cargo orders in your mailbox and sorts them into two tables:
           open vessels with their open port and date, and cargoes with their load and discharge ports and laycan.
+          Then it matches them, ranking the vessels that fit each cargo by size, ballast and timing.
         </p>
         <div class="ctas">
           <a class="btn primary" href="/app/">Start free trial</a>
@@ -59,12 +60,16 @@
             <span class="preview-tabs" role="tablist" aria-label="Example tables">
               <button type="button" role="tab" aria-selected="true" data-preview="vessels">Vessels <span>38</span></button>
               <button type="button" role="tab" aria-selected="false" data-preview="cargoes">Cargoes <span>21</span></button>
+              <button type="button" role="tab" aria-selected="false" data-preview="matches">Matches <span>14</span></button>
             </span>
             <span class="chips" aria-hidden="true" data-panel="vessels">
               <span class="chip">FE 12</span><span class="chip on">E.MED 9</span><span class="chip">SEAS 7</span><span class="chip">CONTI 5</span>
             </span>
             <span class="chips" aria-hidden="true" data-panel="cargoes" hidden>
               <span class="chip on">ECSA 6</span><span class="chip">E.MED 5</span><span class="chip">W.MED 4</span><span class="chip">SEAS 3</span>
+            </span>
+            <span class="chips match-for" aria-hidden="true" data-panel="matches" hidden>
+              Vessels for <b>ROCK PHOSPHATE 35K</b> · JORF LASFAR → SAMSUN · 8-11 DEC
             </span>
           </div>
           <div class="scroll" data-panel="cargoes" hidden>
@@ -81,6 +86,19 @@
               </tbody>
             </table>
           </div>
+          <div class="scroll" data-panel="matches" hidden>
+            <table class="positions">
+              <thead>
+                <tr><th class="num">#</th><th>Suitability</th><th>Vessel</th><th>Open</th><th>Size</th><th>Ballast</th><th>Timing</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="num">1</td><td class="suit best">Best fit</td><td class="vessel">AEGEAN WIND</td><td>CASABLANCA<span class="cc">W.MED</span></td><td class="fit ok">✓ 38K fits</td><td class="fit ok">✓ Same zone, 0–4 days</td><td class="fit ok">✓ Arrives 6–12 DEC</td></tr>
+                <tr class="selected"><td class="num">2</td><td class="suit best">Best fit</td><td class="vessel">LUNA MARIS</td><td>VALENCIA<span class="cc">W.MED</span></td><td class="fit ok">✓ 43K fits</td><td class="fit ok">✓ Same zone, 0–4 days</td><td class="fit ok">✓ Arrives 5–9 DEC</td></tr>
+                <tr><td class="num">3</td><td class="suit">Strong</td><td class="vessel">BALTIC ROSE</td><td>ROTTERDAM<span class="cc">CONTI</span></td><td class="fit ok">✓ 37K fits</td><td class="fit ok">✓ 5–7 days</td><td class="fit near">~ Arrives 12–14 DEC</td></tr>
+                <tr><td class="num">4</td><td class="suit">Good</td><td class="vessel">MARE NOSTRUM</td><td>GENOA<span class="cc">C.MED</span></td><td class="fit near">~ 47K, just over</td><td class="fit ok">✓ 2–4 days</td><td class="fit near">~ Arrives 3–5 DEC, early</td></tr>
+              </tbody>
+            </table>
+          </div>
           <div class="scroll" data-panel="vessels">
             <table class="positions">
               <thead>
@@ -91,7 +109,7 @@
                 <tr class="selected"><td class="vessel">NORDIC PEARL</td><td class="num">63K</td><td class="num">2016</td><td>NOVOROSSIYSK<span class="cc">RU</span></td><td class="zone">E.MED</td><td class="tabular">29 NOV-1 DEC</td><td class="meta">26 Nov 08:52</td></tr>
                 <tr><td class="vessel">CAPE AURORA</td><td class="num">82K</td><td class="num">2019</td><td>QINGDAO<span class="cc">CN</span></td><td class="zone">FE</td><td class="tabular">EARLY DEC</td><td class="meta">25 Nov 17:40</td></tr>
                 <tr><td class="vessel">ATLANTIC GRACE</td><td class="num">57K</td><td class="num">2011</td><td>ROTTERDAM<span class="cc">NL</span></td><td class="zone">CONTI</td><td class="tabular">4 DEC</td><td class="meta">25 Nov 15:03</td></tr>
-                <tr><td class="vessel">PACIFIC DAWN</td><td class="num">37K</td><td class="num">2014</td><td>SINGAPORE<span class="cc">SG</span></td><td class="zone">SEAS</td><td class="tabular">30 NOV</td><td class="meta">25 Nov 11:27</td></tr>
+                <tr><td class="vessel">PACIFIC DAWN</td><td class="num">2014</td><td>SINGAPORE<span class="cc">SG</span></td><td class="zone">SEAS</td><td class="tabular">30 NOV</td><td class="meta">25 Nov 11:27</td></tr>
               </tbody>
             </table>
           </div>
@@ -160,6 +178,11 @@
             <h3>Get two tables</h3>
             <p>Open vessels and cargo orders each get their own table, sorted into zones. You can export either to Excel whenever you need to.</p>
           </li>
+          <li>
+            <span class="n">04</span>
+            <h3>See the matches</h3>
+            <p>Choose what to match, a size and zone or specific cargoes and vessels. Mail AI ranks the matches from Best fit down and keeps matching as emails arrive.</p>
+          </li>
         </ol>
       </div>
     </section>
@@ -173,6 +196,9 @@
           <li>Every cargo order, with its quantity, load and discharge ports, laycan and commission</li>
           <li>Ports sorted into zones, from FE and SEAS to W.MED and CONTI</li>
           <li>The same vessel or cargo from several brokers shown once</li>
+          <li>Vessels matched to your cargoes and cargoes to your vessels, ranked by size, ballast and timing</li>
+          <li>Alerts for good new matches as emails arrive, on screen or on your desktop</li>
+          <li>Lists sent to you outside your inbox added by copy and paste</li>
           <li>An Excel export with filters, ready to work from</li>
         </ul>
       </div>
@@ -231,6 +257,10 @@
           <details>
             <summary>What can Mail AI see, and is anything stored?</summary>
             <p>Mail AI asks Microsoft for read-only access to your mail. It reads the folder and dates you pick, sends the text of position lists and cargo orders for extraction, and shows you the results. Email content isn't stored on our server. The <a href="privacy.html">privacy page</a> has the details.</p>
+          </details>
+          <details>
+            <summary>How does matching work?</summary>
+            <p>Choose the cargoes or vessels you're working, by size and zone (every Supramax cargo in ECSA, say) or one by one. Mail AI checks each against the other side of your tables on three things: the vessel's size against the quantity and tolerance, the ballast from its open zone, and whether it arrives within the laycan. Each match is rated Best fit, Strong, Good or Possible, and it runs again whenever new emails come in. It all happens in your browser.</p>
           </details>
           <details>
             <summary>Do I need to install anything?</summary>
