@@ -506,9 +506,10 @@ th[data-drop="after"] { box-shadow: inset -2px 0 0 var(--hull); }
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.18); animation: tour-in 0.2s ease-out;
 }
 .listen-offer b { color: var(--hull); }
-.tour { position: fixed; inset: 0; z-index: 60; cursor: pointer; }
-.tour-card { cursor: auto; }
-.tour-dim { position: fixed; inset: 0; background: rgb(10 20 30 / 0.45); }
+/* Clicks pass through the shade to the page; only the card takes them. */
+.tour { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+.tour-card { pointer-events: auto; }
+.tour-dim { position: fixed; inset: 0; background: rgb(10 20 30 / 0.45); pointer-events: none; }
 .tour-spot {
   position: fixed; border-radius: var(--radius-md); pointer-events: none;
   box-shadow: 0 0 0 2px var(--signal), 0 0 0 9999px rgb(10 20 30 / 0.45);

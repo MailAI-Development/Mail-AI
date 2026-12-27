@@ -193,8 +193,8 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
   }, [index]);
 
   return (
-    // Tapping anywhere outside the card moves on, like Next (the page underneath isn't clickable during the tour).
-    <div className="tour" aria-live="polite" onClick={(e) => !cardRef.current?.contains(e.target as Node) && go(index + 1)}>
+    // The page underneath stays usable during the tour (try the highlighted part); only Next moves on.
+    <div className="tour" aria-live="polite">
       {box ? <div className="tour-spot" style={box} /> : <div className="tour-dim" />}
       <div
         ref={cardRef}
