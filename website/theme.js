@@ -39,7 +39,7 @@
     buttons.forEach(function (b) { b.addEventListener('click', function () { showBilling(b.getAttribute('data-billing')); }); });
     if (buttons.length) showBilling('annual');
 
-    /* Hero preview: Vessels / Cargoes tabs */
+    /* Hero preview: matches both ways, Vessels, Cargoes */
     var tabs = document.querySelectorAll('[data-preview]');
     tabs.forEach(function (tab) {
       tab.addEventListener('click', function () {
