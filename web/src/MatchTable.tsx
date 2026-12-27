@@ -523,13 +523,13 @@ function MatchGroup({ g, tracking }: { g: Group; tracking: Tracking }) {
                       <td className="num">{m.vessel.dwt_k != null ? `${m.vessel.dwt_k}K` : "–"}</td>
                       <td className="num">{m.vessel.built ?? "–"}</td>
                       <td className="cut" title={m.vessel.open_location ?? undefined}><Place name={m.vessel.open_location} z={m.vessel.zone} /></td>
-                      <td className="nowrap">{m.vessel.open_date ?? "–"}</td>
+                      <td className="cut" title={m.vessel.open_date ?? undefined}>{m.vessel.open_date ?? "–"}</td>
                     </>
                   ) : (
                     <>
                       <td className="strong nowrap cut" title={cargoName(m.cargo)}>{cargoName(m.cargo)}{tracking.isNew(m) && <NewTag />}</td>
                       <td className="cut" title={`${m.cargo.load_location ?? "?"} → ${m.cargo.discharge_location ?? "?"}`}><Place name={m.cargo.load_location} z={m.cargo.zone} /> → {m.cargo.discharge_location ?? "?"}</td>
-                      <td className="nowrap">{m.cargo.laycan ?? "–"}</td>
+                      <td className="cut" title={m.cargo.laycan ?? undefined}>{m.cargo.laycan ?? "–"}</td>
                       <td className="cut" title={m.cargo.account ?? undefined}>{m.cargo.account ?? "–"}</td>
                     </>
                   )}
