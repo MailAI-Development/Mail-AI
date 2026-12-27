@@ -435,7 +435,7 @@ button.more { display: block; margin: var(--space-6) auto 0; }
 .alert-settings { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; padding-bottom: var(--space-3); border-bottom: 1px solid var(--line); }
 .alert-settings label { display: inline-flex; gap: var(--space-1); align-items: center; white-space: nowrap; }
 .alert-settings select { height: 28px; }
-.alert-settings .custom { margin-left: auto; color: var(--hull-muted); }
+.alert-settings .desktop { margin-left: auto; }
 .watch-list .kind { font: var(--text-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--hull-muted); }
 .watch-list label { display: inline-flex; gap: var(--space-1); align-items: center; white-space: nowrap; }
 .matches-bar label { display: inline-flex; gap: var(--space-2); align-items: center; white-space: nowrap; }

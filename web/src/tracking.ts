@@ -119,6 +119,7 @@ function load(accountId: string): Saved {
   try {
     const saved = JSON.parse(localStorage.getItem(`mailai.tracking.${accountId}`) || "{}");
     if (!saved.v) Object.assign(saved, { showMin: SHOW_MIN, v: 2 }); // saved before Best fit was the start
+    saved.customAlerts = false; // alerts are one setting for everything now
     return { ...empty(), ...saved };
   } catch {
     return empty();

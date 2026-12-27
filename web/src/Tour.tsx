@@ -106,6 +106,8 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
   const step = steps[index];
   const [box, setBox] = useState<Box | null>(null);
   const [card, setCard] = useState<{ top: number; left: number } | null>(null);
+  // Until this step's target turns up the card stays hidden, rather than showing the new text over the old spot.
+  const [found, setFound] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const last = index === steps.length - 1;
 
@@ -121,6 +123,7 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
   // it's looked up again every quarter second, so a tab that switches a moment later, scrolling or resizing are all followed.
   useLayoutEffect(() => {
     step.before?.();
+    setFound(!step.target);
     let el: Element | null = null;
     let waited = 0;
     let timer = 0;
@@ -137,6 +140,7 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
       const found = document.querySelector(step.target);
       if (found && found !== el) {
         el = found;
+        setFound(true);
         el.scrollIntoView({ block: "center", behavior: "smooth" });
       }
       if (!el) {
@@ -195,14 +199,14 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
   return (
     // The page underneath stays usable during the tour (try the highlighted part); only Next moves on.
     <div className="tour" aria-live="polite">
-      {box ? <div className="tour-spot" style={box} /> : <div className="tour-dim" />}
+      {box && found ? <div className="tour-spot" style={box} /> : <div className="tour-dim" />}
       <div
         ref={cardRef}
         className="tour-card"
         role="dialog"
         aria-label={step.title}
         tabIndex={-1}
-        style={card ? { top: card.top, left: card.left } : { visibility: "hidden" }}
+        style={card && found ? { top: card.top, left: card.left } : { visibility: "hidden" }}
       >
         <p className="tour-count">
           {index + 1} of {steps.length}

@@ -287,53 +287,19 @@ function TrackPicker({ vessels, cargoes, tracking, side }: { vessels: VesselView
   );
 }
 
-/** What's tracked, with each one's alert level. */
-function WatchList({ tracking, counts }: { tracking: Tracking; counts: Map<string, number> }) {
-  return (
-    <ul className="watch-list">
-      {tracking.watches.map((w) => (
-        <li key={w.id}>
-          <span className="clip">
-            <span className="kind">{w.side === "vessel" ? (w.key ? "Vessel" : "Vessels") : w.key ? "Cargo" : "Cargoes"}</span> <b>{w.label}</b>{" "}
-            <span className="muted">· {plural(counts.get(w.id) ?? 0, "match", "matches")}</span>
-          </span>
-          {tracking.customAlerts && (
-            <>
-              <label className="small">
-                <input type="checkbox" checked={w.alerts} onChange={(e) => tracking.update(w.id, { alerts: e.target.checked })} /> Alert
-              </label>
-              <select className={w.alerts ? "small" : "small hidden"} value={w.alertMin} disabled={!w.alerts}
-                onChange={(e) => tracking.update(w.id, { alertMin: Number(e.target.value) })} aria-label={`Alert level for ${w.label}`}>
-                {LEVELS.map(([n, label]) => <option key={n} value={n}>{label}</option>)}
-              </select>
-            </>
-          )}
-          <button className="link" onClick={() => tracking.remove(w.id)}>Stop</button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** One alert setting for everything tracked, or (ticked) one for each. */
+/** One alert setting for everything being matched, with desktop alerts beside it. */
 function AlertSettings({ tracking }: { tracking: Tracking }) {
   return (
     <div className="alert-settings small">
-      {/* Hidden rather than removed when alerts are chosen for each, so nothing beside it moves. */}
-      <span className={tracking.customAlerts ? "hidden" : undefined}>
-        <>
-          <label>
-            <input type="checkbox" checked={tracking.alertAll} onChange={(e) => tracking.setAlertAll(e.target.checked)} /> Alert me to new matches
-          </label>
-          <select value={tracking.alertMin} onChange={(e) => tracking.setAlertMin(Number(e.target.value))} aria-label="Alert level"
-            className={tracking.alertAll ? undefined : "hidden"} disabled={!tracking.alertAll}>
-            {LEVELS.map(([n, label]) => <option key={n} value={n}>{label}</option>)}
-          </select>
-        </>
-      </span>
-      <label className="custom">
-        <input type="checkbox" checked={tracking.customAlerts} onChange={(e) => tracking.setCustomAlerts(e.target.checked)} /> Choose alerts for each
+      <label>
+        <input type="checkbox" checked={tracking.alertAll} onChange={(e) => tracking.setAlertAll(e.target.checked)} /> Alert me to new matches
       </label>
+      {/* Hidden rather than removed when alerts are off, so nothing beside it moves. */}
+      <select value={tracking.alertMin} onChange={(e) => tracking.setAlertMin(Number(e.target.value))} aria-label="Alert level"
+        className={tracking.alertAll ? undefined : "hidden"} disabled={!tracking.alertAll}>
+        {LEVELS.map(([n, label]) => <option key={n} value={n}>{label}</option>)}
+      </select>
+      <span className="desktop"><DesktopAlerts tracking={tracking} /></span>
     </div>
   );
 }
@@ -389,9 +355,8 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
       m.cargo.discharge_location, m.cargo.zone, m.cargo.from, suitability(m.score).label);
 
   // Groups: each tracked cargo with its vessels, each tracked vessel with its cargoes (best match first).
-  const { groups, perWatch } = useMemo(() => {
+  const { groups } = useMemo(() => {
     const byKey = new Map<string, Group>();
-    const perWatch = new Map<string, number>();
     const cargoWatches = tracking.watches.filter((w) => w.side === "cargo");
     const vesselWatches = tracking.watches.filter((w) => w.side === "vessel");
     const add = (side: Watch["side"], item: VesselView | CargoView, m: Match) => {
@@ -405,10 +370,9 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
       const vw = vesselWatches.filter((w) => coversVessel(w, m.vessel));
       if (cw.length) add("cargo", m.cargo, m);
       if (vw.length) add("vessel", m.vessel, m);
-      for (const w of [...cw, ...vw]) if (m.score >= tracking.showMin) perWatch.set(w.id, (perWatch.get(w.id) ?? 0) + 1);
     }
     for (const g of byKey.values()) g.shown = g.all.filter((m) => m.score >= tracking.showMin);
-    return { groups: [...byKey.values()], perWatch };
+    return { groups: [...byKey.values()] };
   }, [matches, tracking.watches, tracking.showMin]);
 
   const visible = groups
@@ -443,15 +407,11 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
             </button>
           ))}
         </div>
-        <DesktopAlerts tracking={tracking} />
       </header>
       <TrackPicker vessels={vessels} cargoes={cargoes} tracking={tracking} side={side} />
-      {tracking.watches.length > 0 && (
-        <footer>
-          <AlertSettings tracking={tracking} />
-          {tracking.customAlerts && <WatchList tracking={tracking} counts={perWatch} />}
-        </footer>
-      )}
+      <footer>
+        <AlertSettings tracking={tracking} />
+      </footer>
     </section>
   );
   if (!tracking.watches.length)

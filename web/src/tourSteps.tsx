@@ -20,7 +20,7 @@ const inTurn = (...actions: (() => void)[]) => actions.forEach((a, i) => setTime
 export function tableSteps({ ready = () => {}, sample = false }: { ready?: () => void; sample?: boolean } = {}): TourStep[] {
   const on = (tab: "Vessels" | "Cargoes" | "Matches", ...extra: (() => void)[]) => () => inTurn(ready, () => openTab(tab), ...extra);
   // The sample only: track its cargoes (if nothing is tracked yet) so there are matches to show.
-  const sampleTracked = () => !sample || !!document.querySelector(".tracking > footer");
+  const sampleTracked = () => !sample || !!document.querySelector(".match-tabs");
   const trackSampleCargoes = [
     () => sampleTracked() || press(".tracking > header .seg button", "Vessels for my cargoes"),
     () => {
@@ -60,10 +60,10 @@ export function tableSteps({ ready = () => {}, sample = false }: { ready?: () =>
       body: <p>Pick <b>Vessels for my cargoes</b> or <b>Cargoes for my vessels</b>. Tap a <b>size and zone</b>, like Supramax in ECSA, or open <b>pick one by one</b> below it. Matches appear underneath straight away.</p>,
     },
     {
-      target: ".tracking > footer",
+      target: ".tracking .alert-settings",
       before: on("Matches", ...trackSampleCargoes),
       title: "Alerts",
-      body: <p>Mail AI matches again <b>whenever emails arrive</b>. Choose which matches <b>alert you</b>, and turn on <b>desktop alerts</b> if you like.</p>,
+      body: <p>Mail AI matches again <b>whenever emails arrive</b>. Choose how good a match must be to <b>alert you</b>, for everything you match, and turn on <b>desktop alerts</b> if you like.</p>,
     },
     {
       target: "table.matches",
