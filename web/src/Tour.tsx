@@ -106,10 +106,12 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
   const step = steps[index];
   const [box, setBox] = useState<Box | null>(null);
   const [card, setCard] = useState<{ top: number; left: number } | null>(null);
-  // Until this step's target turns up the card stays hidden, rather than showing the new text over the old spot.
-  const [found, setFound] = useState(false);
+  // The step the card shows: the last one whose target was found. Moving on, the card (and highlight) stay where they
+  // are until the next target turns up, then glide over to it with the new text.
+  const [shown, setShown] = useState(index);
   const cardRef = useRef<HTMLDivElement>(null);
-  const last = index === steps.length - 1;
+  const current = steps[shown] ?? step;
+  const last = shown === steps.length - 1;
 
   // Steps with nothing to point at are skipped (in the direction the person was going).
   const dir = useRef(1);
@@ -123,7 +125,7 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
   // it's looked up again every quarter second, so a tab that switches a moment later, scrolling or resizing are all followed.
   useLayoutEffect(() => {
     step.before?.();
-    setFound(!step.target);
+    if (!step.target) setShown(index);
     let el: Element | null = null;
     let waited = 0;
     let timer = 0;
@@ -140,7 +142,7 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
       const found = document.querySelector(step.target);
       if (found && found !== el) {
         el = found;
-        setFound(true);
+        setShown(index);
         el.scrollIntoView({ block: "center", behavior: "smooth" });
       }
       if (!el) {
@@ -182,7 +184,7 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
     if (top + h > vh - m) top = box.top - h - m;
     if (top < m) (top = Math.max(m, vh - h - 24)), (left = Math.max(m, vw - w - 24));
     setCard({ top, left });
-  }, [box, index]);
+  }, [box, shown]);
 
   useEffect(() => {
     cardRef.current?.focus();
@@ -199,24 +201,27 @@ function Steps({ steps, index, setIndex, onEnd }: { steps: TourStep[]; index: nu
   return (
     // The page underneath stays usable during the tour (try the highlighted part); only Next moves on.
     <div className="tour" aria-live="polite">
-      {box && found ? <div className="tour-spot" style={box} /> : <div className="tour-dim" />}
+      {box ? <div className="tour-spot" style={box} /> : <div className="tour-dim" />}
       <div
         ref={cardRef}
         className="tour-card"
         role="dialog"
-        aria-label={step.title}
+        aria-label={current.title}
         tabIndex={-1}
-        style={card && found ? { top: card.top, left: card.left } : { visibility: "hidden" }}
+        style={card ? { top: card.top, left: card.left } : { visibility: "hidden" }}
       >
-        <p className="tour-count">
-          {index + 1} of {steps.length}
-        </p>
-        <h2>{step.title}</h2>
-        <div className="tour-body">{step.body}</div>
+        {/* Keyed by step, so each step's text fades in as the card moves to it. */}
+        <div className="tour-text" key={shown}>
+          <p className="tour-count">
+            {shown + 1} of {steps.length}
+          </p>
+          <h2>{current.title}</h2>
+          <div className="tour-body">{current.body}</div>
+        </div>
         <div className="tour-actions">
           <button className="link" onClick={() => onEnd("skipped")}>{last ? "Close" : "Skip tour"}</button>
           <span>
-            {index > 0 && <button onClick={() => go(index - 1)}>Back</button>}
+            {shown > 0 && <button onClick={() => go(index - 1)}>Back</button>}
             <button className="primary" onClick={() => go(index + 1)}>{last ? "Done" : "Next"}</button>
           </span>
         </div>
