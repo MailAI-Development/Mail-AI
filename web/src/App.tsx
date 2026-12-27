@@ -54,7 +54,10 @@ export default function App() {
   return (
     <div className="shell">
       <header className="bar">
-        <Lockup height={32} />
+        {/* The logo goes back to the homepage (mailai.uk; the test build has no homepage of its own). */}
+        <a className="home" href={import.meta.env.DEV ? "https://mailai.uk/" : "/"} aria-label="Mail AI home">
+          <Lockup height={32} />
+        </a>
         <span className="who">
           {account && (
             <>
