@@ -348,7 +348,7 @@ function Workspace({ accountId }: { accountId: string }) {
     {
       target: ".add-own",
       title: "Emails from elsewhere",
-      body: <p>Got a list <b>sent privately</b> or to another inbox? <b>copy and paste</b> it here or <b>drop the file</b>, and it joins your tables and matches.</p>,
+      body: <p>Got a list <b>sent privately</b> or to another inbox? <b>Copy and paste</b> it here or <b>drop the file</b>, and it joins your tables and matches.</p>,
     },
     ...tableSteps(),
     {
