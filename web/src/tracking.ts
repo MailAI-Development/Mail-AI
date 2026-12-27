@@ -45,7 +45,8 @@ export const LEVELS: [number, string][] = [
   [4, "Good and better"],
   [2, "Everything"],
 ];
-export const DEFAULT_MIN = 5; // Strong and better
+export const DEFAULT_MIN = 5; // alerts: Strong and better
+export const SHOW_MIN = 6; // shown: Best fit only, to start with
 
 /**
  * Something tracked: one vessel or cargo (`key`), or a group of them by segment and zone (a vessel's open zone,
@@ -102,11 +103,12 @@ export type Saved = {
   firstSeen: Record<string, number>; // pair key -> when it was first matched (negative: already there when tracking began, never "new")
   baselined: string[]; // watches whose matches at the time they were added were taken as seen
   lastViewed: number; // when the Matches tab was last looked at: later matches are "new"
+  v?: number; // 2: Best fit became what's shown to start with
 };
 
 const KEEP_SEEN = 30 * 864e5;
 export const empty = (): Saved => ({
-  watches: [], showMin: DEFAULT_MIN, alertAll: true, alertMin: DEFAULT_MIN, customAlerts: false, desktop: true, firstSeen: {}, baselined: [], lastViewed: Date.now(),
+  watches: [], showMin: SHOW_MIN, alertAll: true, alertMin: DEFAULT_MIN, customAlerts: false, desktop: true, firstSeen: {}, baselined: [], lastViewed: Date.now(), v: 2,
 });
 
 /** Whether a watch alerts, and from what level: its own setting, or the one for everything tracked. */
@@ -115,7 +117,9 @@ export const alertOf = (s: Pick<Saved, "alertAll" | "alertMin" | "customAlerts">
 
 function load(accountId: string): Saved {
   try {
-    return { ...empty(), ...JSON.parse(localStorage.getItem(`mailai.tracking.${accountId}`) || "{}") };
+    const saved = JSON.parse(localStorage.getItem(`mailai.tracking.${accountId}`) || "{}");
+    if (!saved.v) Object.assign(saved, { showMin: SHOW_MIN, v: 2 }); // saved before Best fit was the start
+    return { ...empty(), ...saved };
   } catch {
     return empty();
   }
@@ -170,6 +174,21 @@ export function useTracking(accountId: string) {
     save();
   };
   const remove = (id: string) => ((s.watches = s.watches.filter((w) => w.id !== id)), (s.baselined = s.baselined.filter((b) => b !== id)), save());
+  /**
+   * The group for one side (by size and zone), changed as chips are tapped: one per side, none when nothing is chosen.
+   * Each change is a new watch, so what it newly covers is taken as seen rather than alerted on.
+   */
+  const setGroup = (side: Watch["side"], segments: string[], zones: string[]) => {
+    const old = s.watches.filter((w) => w.side === side && !w.key).map((w) => w.id);
+    s.watches = s.watches.filter((w) => !old.includes(w.id));
+    s.baselined = s.baselined.filter((b) => !old.includes(b));
+    if (segments.length || zones.length) {
+      const prev = s.watches.length;
+      add([{ side, label: describeGroup(side, segments, zones), segments, zones }]);
+      if (s.watches.length > prev) return;
+    }
+    save();
+  };
   const update = (id: string, patch: Partial<Watch>) => ((s.watches = s.watches.map((w) => (w.id === id ? { ...w, ...patch } : w))), save());
 
   const record = (matches: Match[]): Match[] => {
@@ -200,6 +219,8 @@ export function useTracking(accountId: string) {
     isNew: (m: Match) => (s.firstSeen[pairKey(m)] ?? 0) > s.lastViewed,
     add,
     remove,
+    setGroup,
+    groupFor: (side: Watch["side"]) => s.watches.find((w) => w.side === side && !w.key),
     update,
     record,
     /** Is this pair worth matching: is one side tracked? */

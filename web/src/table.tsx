@@ -1,6 +1,7 @@
 /** Pieces shared by the Vessels and Cargoes tables: search, sort, zone chips, zone cells and sightings. */
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { setOverride, UNKNOWN, zoneCodes, zoneFor } from "./zones";
+import { useKept } from "./kept";
 
 /** What every row has, whichever table it's in. */
 export type BaseRow = { key: string; received: string; from: string; subject: string; webLink: string; zone: string };
@@ -47,9 +48,10 @@ const loadPins = (storageKey: string) => {
 };
 
 export function useTable<T extends BaseRow>(rows: T[], searchable: (r: T) => unknown[], firstSort: keyof T & string, pins: Pins<T>) {
-  const [filter, setFilter] = useState("");
-  const [sort, setSort] = useState<Sort<T>>({ col: firstSort, dir: -1 });
-  const [zoneFilter, setZoneFilter] = useState<Set<string>>(new Set());
+  // Kept while switching tabs, per table and account.
+  const [filter, setFilter] = useKept(`${pins.storageKey}:filter`, "");
+  const [sort, setSort] = useKept<Sort<T>>(`${pins.storageKey}:sort`, { col: firstSort, dir: -1 });
+  const [zoneFilter, setZoneFilter] = useKept<Set<string>>(`${pins.storageKey}:zones`, () => new Set());
   const [open, setOpen] = useState<Set<string>>(new Set()); // rows whose earlier sightings are shown
   const [selected, setSelected] = useState<string | null>(null); // the row you're on
   const [pinned, setPinned] = useState(() => loadPins(pins.storageKey));

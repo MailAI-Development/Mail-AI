@@ -10,6 +10,7 @@ import { cargoKey, fmtQty } from "./CargoTable";
 import type { VesselView } from "./VesselTable";
 import { vesselKey } from "./VesselTable";
 import { UNKNOWN, zoneCodes } from "./zones";
+import { useKept } from "./kept";
 import { downloadXlsx, num, text, when, type Column } from "./xlsx";
 import {
   canNotify, cargoSegments, coversCargo, coversVessel, describeGroup, LEVELS, SEGMENTS, sideKey, vesselSegment,
@@ -187,14 +188,19 @@ function Chips({ all, on, toggle, label }: { all: string[]; on: string[]; toggle
 
 const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
-/** Search your vessels or cargoes and track them one by one, or track a whole group by segment and zone. */
-function TrackPicker({ vessels, cargoes, tracking }: { vessels: VesselView[]; cargoes: CargoView[]; tracking: Tracking }) {
-  const [side, setSide] = useState<Watch["side"]>("cargo");
-  const [mode, setMode] = useState<"pick" | "group">("pick");
-  const [query, setQuery] = useState("");
-  const [segments, setSegments] = useState<string[]>([]);
-  const [zones, setZones] = useState<string[]>([]);
+const nouns = (side: Watch["side"]) => (side === "vessel" ? (["vessel", "vessels"] as const) : (["cargo", "cargoes"] as const));
+
+/**
+ * Choosing what to match, all in one place: a group by size and zone first (applied as soon as a chip is tapped),
+ * then picking cargoes or vessels one by one.
+ */
+function TrackPicker({ vessels, cargoes, tracking, side }: { vessels: VesselView[]; cargoes: CargoView[]; tracking: Tracking; side: Watch["side"] }) {
+  const [query, setQuery] = useKept(`matches:pick:${side}`, "");
   const q = query.trim().toUpperCase();
+  const [one, many] = nouns(side);
+  const group = tracking.groupFor(side);
+  const segments = group?.segments ?? [];
+  const zones = group?.zones ?? [];
 
   const items = useMemo(() => {
     if (side === "vessel")
@@ -205,80 +211,68 @@ function TrackPicker({ vessels, cargoes, tracking }: { vessels: VesselView[]; ca
       .filter((c) => has(q, c.cargo, c.account, c.load_location, c.discharge_location, c.zone, c.laycan, c.vessel, c.from, c.subject, ...cargoSegments(c)))
       .map((c) => ({ key: cargoKey(c), label: cargoName(c), detail: [`${c.load_location ?? "?"} → ${c.discharge_location ?? "?"}`, zone(c.zone), c.laycan, c.account].filter(Boolean).join(" · "), from: c.from }));
   }, [side, q, vessels, cargoes]);
-  const shown = items.slice(0, 50);
+  const shown = items.slice(0, 200);
   const untracked = items.filter((i) => !tracking.watchFor(side, i.key));
   const track = (is: typeof items) => tracking.add(is.map((i) => ({ side, key: i.key, label: i.label, segments: [], zones: [] })));
   const untrack = (is: typeof items) => is.forEach((i) => { const w = tracking.watchFor(side, i.key); if (w) tracking.remove(w.id); });
 
-  const groupCount =
-    side === "vessel"
-      ? vessels.filter((v) => coversVessel({ side, segments, zones } as Watch, v)).length
-      : cargoes.filter((c) => coversCargo({ side, segments, zones } as Watch, c)).length;
-  const knownZones = zoneCodes();
+  const groupCount = group
+    ? side === "vessel" ? vessels.filter((v) => coversVessel(group, v)).length : cargoes.filter((c) => coversCargo(group, c)).length
+    : 0;
 
   return (
     <div className="track-picker">
-      <p className="muted small">
-        Choose the cargoes or vessels you want matches for. Mail AI keeps matching them as new emails come in, and alerts you to good new matches.
-      </p>
-      <div className="results-bar">
-        <div className="seg" role="group" aria-label="Track vessels or cargoes">
-          <button className={side === "cargo" ? "on" : ""} aria-pressed={side === "cargo"} onClick={() => setSide("cargo")}>Cargoes</button>
-          <button className={side === "vessel" ? "on" : ""} aria-pressed={side === "vessel"} onClick={() => setSide("vessel")}>Vessels</button>
+      <section className="pick-group">
+        <h4>
+          By size and zone <span className="muted">· every {one} that fits, including ones that arrive later</span>
+          {group && <button className="link" onClick={() => tracking.setGroup(side, [], [])}>Clear filters</button>}
+        </h4>
+        <div className="chip-row">
+          <span className="chip-label">Size</span>
+          <Chips all={SEGMENTS.map(([n]) => n)} on={segments} toggle={(v) => tracking.setGroup(side, flip(segments, v), zones)} label="Sizes" />
         </div>
-        <div className="seg" role="group" aria-label="One by one or a group">
-          <button className={mode === "pick" ? "on" : ""} aria-pressed={mode === "pick"} onClick={() => setMode("pick")}>One by one</button>
-          <button className={mode === "group" ? "on" : ""} aria-pressed={mode === "group"} onClick={() => setMode("group")}>A group</button>
+        <div className="chip-row">
+          <span className="chip-label">{side === "vessel" ? "Open zone" : "Load zone"}</span>
+          <Chips all={zoneCodes()} on={zones} toggle={(v) => tracking.setGroup(side, segments, flip(zones, v))} label="Zones" />
         </div>
-      </div>
+        <p className="small group-now">
+          {group ? (
+            <><b>Matching {describeGroup(side, segments, zones)}</b> <span className="muted">· {plural(groupCount, one, many)} now</span></>
+          ) : (
+            <span className="muted">Tap a size or a zone (or both) and the matches appear below.</span>
+          )}
+        </p>
+      </section>
 
-      {mode === "pick" ? (
-        <>
-          <div className="results-bar">
-            <input className="filter" placeholder={side === "vessel" ? "Search vessels: name, port, zone, segment, sender…" : "Search cargoes: cargo, port, zone, charterer, sender…"}
-              value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" />
-            <span className="muted small">{plural(items.length, side === "vessel" ? "vessel" : "cargo", side === "vessel" ? "vessels" : "cargoes")}</span>
-          </div>
-          <ul className="pick-list">
-            {items.length > 0 && (
-              <li className="select-all">
-                <label>
-                  <input type="checkbox" checked={!untracked.length} ref={(el) => { if (el) el.indeterminate = untracked.length > 0 && untracked.length < items.length; }}
-                    onChange={() => (untracked.length ? track(untracked) : untrack(items))} />
-                  <b>Select all</b>{" "}
-                  <span className="muted">{q ? `${plural(items.length, "result")} for this search` : `all ${plural(items.length, side === "vessel" ? "vessel" : "cargo", side === "vessel" ? "vessels" : "cargoes")}`}</span>
-                </label>
-              </li>
-            )}
-            {shown.map((i) => (
-              <li key={i.key}>
-                <label className="clip">
-                  <input type="checkbox" checked={!!tracking.watchFor(side, i.key)} onChange={(e) => (e.target.checked ? track([i]) : untrack([i]))} />
-                  <b>{i.label}</b> <span className="muted">{i.detail}</span>
-                </label>
-              </li>
-            ))}
-            {items.length > shown.length && <li className="muted small">…{items.length - shown.length} more: search to narrow down</li>}
-            {!items.length && <li className="muted small">Nothing found.</li>}
-          </ul>
-        </>
-      ) : (
-        <div className="group-form">
-          <p className="muted small">
-            Track every {side === "vessel" ? "vessel" : "cargo"} in a segment or zone, including ones that arrive later. Leave a row empty for any.
-          </p>
-          <h4>Segment</h4>
-          <Chips all={SEGMENTS.map(([s]) => s)} on={segments} toggle={(v) => setSegments((c) => flip(c, v))} label="Segments" />
-          <h4>{side === "vessel" ? "Open zone" : "Load or delivery zone"}</h4>
-          <Chips all={knownZones} on={zones} toggle={(v) => setZones((c) => flip(c, v))} label="Zones" />
-          <div className="results-bar">
-            <span><b>{describeGroup(side, segments, zones)}</b> <span className="muted">· {plural(groupCount, side === "vessel" ? "vessel" : "cargo", side === "vessel" ? "vessels" : "cargoes")} now</span></span>
-            <button className="primary" onClick={() => (tracking.add([{ side, label: describeGroup(side, segments, zones), segments, zones }]), setSegments([]), setZones([]))}>
-              Track this group
-            </button>
-          </div>
+      <section className="pick-one">
+        <h4>Or pick {many} one by one</h4>
+        <div className="results-bar">
+          <input className="filter" placeholder={side === "vessel" ? "Search vessels: name, port, zone, size, sender…" : "Search cargoes: cargo, port, zone, charterer, sender…"}
+            value={query} onChange={(e) => setQuery(e.target.value)} aria-label={`Search ${many}`} />
+          <span className="muted small">{plural(items.length, one, many)}</span>
         </div>
-      )}
+        <ul className="pick-list">
+          {items.length > 0 && (
+            <li className="select-all">
+              <label>
+                <input type="checkbox" checked={!untracked.length} ref={(el) => { if (el) el.indeterminate = untracked.length > 0 && untracked.length < items.length; }}
+                  onChange={() => (untracked.length ? track(untracked) : untrack(items))} />
+                <b>Select all</b> <span className="muted">{q ? `${plural(items.length, "result")} for this search` : `all ${plural(items.length, one, many)}`}</span>
+              </label>
+            </li>
+          )}
+          {shown.map((i) => (
+            <li key={i.key}>
+              <label className="clip">
+                <input type="checkbox" checked={!!tracking.watchFor(side, i.key)} onChange={(e) => (e.target.checked ? track([i]) : untrack([i]))} />
+                <b>{i.label}</b> <span className="muted">{i.detail}</span>
+              </label>
+            </li>
+          ))}
+          {items.length > shown.length && <li className="muted small">…{items.length - shown.length} more: search to narrow down</li>}
+          {!items.length && <li className="muted small">Nothing found.</li>}
+        </ul>
+      </section>
     </div>
   );
 }
@@ -356,12 +350,15 @@ function DesktopAlerts({ tracking }: { tracking: Tracking }) {
 
 type Group = { key: string; side: Watch["side"]; item: VesselView | CargoView; all: Match[]; shown: Match[] };
 
+const PAGE = 10; // tracked cargoes or vessels shown at a time, in each section
+const TOP = 3; // matches shown for each before "Show all"
+
 export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
   vessels: VesselView[]; cargoes: CargoView[]; matches: Match[]; tracking: Tracking; day: string;
 }) {
-  const [query, setQuery] = useState("");
-  // One panel, two views in the same place: what's tracked, and choosing more. Opens on choosing when nothing is tracked.
-  const [view, setView] = useState<"list" | "pick">(() => (tracking.watches.length ? "list" : "pick"));
+  const [query, setQuery] = useKept("matches:query", "");
+  const [side, setSide] = useKept<Watch["side"]>("matches:side", "cargo");
+  const [pages, setPages] = useState({ cargo: 1, vessel: 1 });
   // Leaving the tab: matches seen so far are no longer "new".
   const markViewed = useRef(tracking.markViewed);
   markViewed.current = tracking.markViewed;
@@ -378,10 +375,10 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
     const perWatch = new Map<string, number>();
     const cargoWatches = tracking.watches.filter((w) => w.side === "cargo");
     const vesselWatches = tracking.watches.filter((w) => w.side === "vessel");
-    const add = (side: Watch["side"], item: VesselView | CargoView, m?: Match) => {
+    const add = (side: Watch["side"], item: VesselView | CargoView, m: Match) => {
       const key = `${side}:${sideKey(side, item)}`;
       const g = byKey.get(key) ?? { key, side, item, all: [], shown: [] };
-      if (m) g.all.push(m);
+      g.all.push(m);
       byKey.set(key, g);
     };
     for (const m of matches) {
@@ -391,49 +388,40 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
       if (vw.length) add("vessel", m.vessel, m);
       for (const w of [...cw, ...vw]) if (m.score >= tracking.showMin) perWatch.set(w.id, (perWatch.get(w.id) ?? 0) + 1);
     }
-    // Vessels and cargoes tracked one by one are listed even before they have a match.
-    for (const w of tracking.watches)
-      if (w.key) {
-        const item = w.side === "vessel" ? vessels.find((v) => vesselKey(v) === w.key) : cargoes.find((c) => cargoKey(c) === w.key);
-        if (item) add(w.side, item);
-      }
     for (const g of byKey.values()) g.shown = g.all.filter((m) => m.score >= tracking.showMin);
     return { groups: [...byKey.values()], perWatch };
-  }, [matches, tracking.watches, tracking.showMin, vessels, cargoes]);
+  }, [matches, tracking.watches, tracking.showMin]);
 
   const visible = groups
     .map((g) => ({ ...g, shown: g.shown.filter(matchHas) }))
-    .filter((g) => g.shown.length || (!q && tracking.watches.some((w) => w.key && w.side === g.side && w.key === sideKey(g.side, g.item))) || (q && has(q, ...(g.side === "vessel" ? [(g.item as VesselView).name] : [(g.item as CargoView).cargo, (g.item as CargoView).account]))));
+    .filter((g) => g.shown.length);
   const best = (g: Group) => g.shown[0]?.score ?? 0;
-  const ordered = (side: Watch["side"]) => visible.filter((g) => g.side === side).sort((a, b) => best(b) - best(a));
+  const ordered = (side: Watch["side"]) => visible.filter((g) => g.side === side).sort((a, b) => best(b) - best(a) || b.shown.length - a.shown.length);
   const cargoGroups = ordered("cargo");
   const vesselGroups = ordered("vessel");
+  const count = (s: Watch["side"]) => tracking.watches.filter((w) => w.side === s).length;
 
   const panel = (
     <section className="tracking">
       <header>
-        <div className="tabs inner" role="tablist">
-          <button role="tab" aria-selected={view === "list"} className={view === "list" ? "tab on" : "tab"} onClick={() => setView("list")}>
-            Tracking <span>{tracking.watches.length.toLocaleString()}</span>
-          </button>
-          <button role="tab" aria-selected={view === "pick"} className={view === "pick" ? "tab on" : "tab"} onClick={() => setView("pick")}>
-            Choose what to track
-          </button>
+        <h3>Choose what to match</h3>
+        <div className="seg" role="group" aria-label="What to find">
+          {(["cargo", "vessel"] as const).map((s) => (
+            <button key={s} className={side === s ? "on" : ""} aria-pressed={side === s} onClick={() => setSide(s)}>
+              {s === "cargo" ? "Vessels for my cargoes" : "Cargoes for my vessels"}
+              {count(s) > 0 && <span className="seg-count">{count(s)}</span>}
+            </button>
+          ))}
         </div>
         <DesktopAlerts tracking={tracking} />
       </header>
-      <div className="tracking-body">
-        {view === "pick" ? (
-          <TrackPicker vessels={vessels} cargoes={cargoes} tracking={tracking} />
-        ) : tracking.watches.length ? (
-          <>
-            <AlertSettings tracking={tracking} />
-            <WatchList tracking={tracking} counts={perWatch} />
-          </>
-        ) : (
-          <p className="muted small">Nothing tracked yet. <button className="link" onClick={() => setView("pick")}>Choose what to track</button></p>
-        )}
-      </div>
+      <TrackPicker vessels={vessels} cargoes={cargoes} tracking={tracking} side={side} />
+      {tracking.watches.length > 0 && (
+        <footer>
+          <AlertSettings tracking={tracking} />
+          {tracking.customAlerts && <WatchList tracking={tracking} counts={perWatch} />}
+        </footer>
+      )}
     </section>
   );
   if (!tracking.watches.length)
@@ -445,6 +433,23 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
     );
 
   const exportRows = [...cargoGroups, ...vesselGroups].flatMap((g) => g.shown.map((m, i) => ({ ...m, rank: i + 1 })));
+  const level = LEVELS.find(([n]) => n === tracking.showMin)?.[1].toLowerCase() ?? "this level";
+  const section = (s: Watch["side"], title: string, list: Group[]) => {
+    if (!list.length) return null;
+    const n = pages[s] * PAGE;
+    const [, many] = nouns(s);
+    return (
+      <>
+        <h2 className="match-section">{title} <span className="muted">{plural(list.length, s === "vessel" ? "vessel" : "cargo", many)}</span></h2>
+        {list.slice(0, n).map((g) => <MatchGroup key={g.key} g={g} tracking={tracking} />)}
+        {list.length > n && (
+          <button className="more" onClick={() => setPages((p) => ({ ...p, [s]: p[s] + 1 }))}>
+            Show {Math.min(PAGE, list.length - n)} more <span className="muted">of {(list.length - n).toLocaleString()} left</span>
+          </button>
+        )}
+      </>
+    );
+  };
 
   return (
     <>
@@ -465,17 +470,19 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
       <HowMatched />
 
       {!cargoGroups.length && !vesselGroups.length && (
-        <p className="muted tab-empty">{q ? "No matches for that search." : "No matches at this level yet. Mail AI keeps looking as new emails come in."}</p>
+        <p className="muted tab-empty">
+          {q ? "No matches for that search." : `No matches shown at ${level} yet. Try showing more under Show, or Mail AI keeps looking as new emails come in.`}
+        </p>
       )}
-      {cargoGroups.length > 0 && <h2 className="match-section">Vessels for your cargoes</h2>}
-      {cargoGroups.map((g) => <MatchGroup key={g.key} g={g} tracking={tracking} />)}
-      {vesselGroups.length > 0 && <h2 className="match-section">Cargoes for your vessels</h2>}
-      {vesselGroups.map((g) => <MatchGroup key={g.key} g={g} tracking={tracking} />)}
+      {section("cargo", "Vessels for your cargoes", cargoGroups)}
+      {section("vessel", "Cargoes for your vessels", vesselGroups)}
     </>
   );
 }
 
 function MatchGroup({ g, tracking }: { g: Group; tracking: Tracking }) {
+  const [all, setAll] = useState(false);
+  const rows = all ? g.shown : g.shown.slice(0, TOP);
   const hidden = g.all.length - g.all.filter((m) => m.score >= tracking.showMin).length;
   const forCargo = g.side === "cargo";
   return (
@@ -494,7 +501,7 @@ function MatchGroup({ g, tracking }: { g: Group; tracking: Tracking }) {
               )}
             </thead>
             <tbody>
-              {g.shown.map((m, i) => (
+              {rows.map((m, i) => (
                 <tr key={`${m.cargo.key}|${m.vessel.key}`} className={i === 0 ? "top" : undefined}>
                   <Suitability m={m} rank={i + 1} />
                   {forCargo ? (
@@ -520,6 +527,11 @@ function MatchGroup({ g, tracking }: { g: Group; tracking: Tracking }) {
               ))}
             </tbody>
           </table>
+          {g.shown.length > TOP && (
+            <button className="link small show-all" onClick={() => setAll((a) => !a)} aria-expanded={all}>
+              {all ? "Show the top 3 only" : `Show all ${plural(g.shown.length, forCargo ? "vessel" : "cargo", forCargo ? "vessels" : "cargoes")}`}
+            </button>
+          )}
         </div>
       )}
     </section>

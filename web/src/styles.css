@@ -232,6 +232,26 @@ td select { height: 28px; font: var(--text-small); padding: 0 var(--space-2); ma
 .notice.ref-only p { margin: 0; }
 .notice.ref-only p + p { margin-top: var(--space-1); }
 kbd { font: 600 12px/1 var(--font-mono, ui-monospace, monospace); padding: 2px 5px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; background: var(--chart); }
+/* Signed in: adding emails from elsewhere */
+.add-own {
+  margin-top: var(--space-4); padding: var(--space-3) var(--space-4); background: var(--chart-raised);
+  border: 1px dashed var(--line-strong); border-radius: var(--radius-md); transition: border-color 0.15s, background 0.15s;
+}
+.add-own.over { border-color: var(--signal); background: var(--signal-soft); }
+.add-own-row { display: flex; gap: var(--space-4); align-items: center; }
+.add-own-row > div { flex: 1; }
+.add-own h2 { margin: 0; font: var(--text-body-strong); color: var(--hull); }
+.add-own-row p { margin: 2px 0 0; }
+.add-own .paste { margin-top: var(--space-2); }
+.add-own .paste summary { cursor: pointer; color: var(--signal-ink); font: var(--text-small); font-weight: 500; width: fit-content; }
+.add-own .paste textarea {
+  display: block; width: 100%; margin: var(--space-2) 0; padding: var(--space-3); font: var(--text-body); color: var(--hull);
+  background: var(--chart); resize: vertical; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+}
+.add-own .drops { margin-top: var(--space-3); }
+.add-own .drops p { margin: 0; }
+.add-own > .error { margin: var(--space-2) 0 0; }
+.pick-list input[type="checkbox"], .select-all input[type="checkbox"] { height: auto; margin: 0; }
 .drops ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; font: var(--text-small); }
 .drops li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-4); padding: var(--space-1) 0; border-bottom: 1px solid var(--line); }
 .drops li .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -365,21 +385,32 @@ tbody tr.sighting td:first-child { padding-left: var(--space-6); }
 .how dt { color: var(--hull); font-weight: 600; }
 .how dd { margin: 0; }
 .match-group { margin-top: var(--space-6); }
+.match-section .muted { font: var(--text-small); margin-left: var(--space-2); }
+.show-all { margin-top: var(--space-2); }
+button.more { display: block; margin: var(--space-6) auto 0; }
 
 .tracking {
   margin-bottom: var(--space-4); padding: 0 var(--space-4) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--chart-raised);
 }
-.tracking > header { display: flex; gap: var(--space-4); align-items: center; margin-bottom: var(--space-3); }
-.tracking > header .tabs.inner { margin: 0 auto 0 0; flex: 1; }
-/* Both views keep the same height, so switching between them, or ticking things, doesn't move the page. */
-.tracking-body { height: 420px; overflow: auto; }
-.track-picker > p { margin: 0 0 var(--space-3); white-space: nowrap; }
-@media (max-width: 900px) { .track-picker > p { white-space: normal; } } /* small screens: wrap rather than run off the side */
-.track-picker h4 { margin: var(--space-3) 0 var(--space-2); font: var(--text-small); font-weight: 600; color: var(--hull); }
-.track-picker .results-bar .seg + .seg { margin-left: var(--space-2); }
-.group-form .results-bar { margin-top: var(--space-3); }
+.tracking > header { display: flex; gap: var(--space-4); align-items: center; flex-wrap: wrap; padding: var(--space-4) 0 var(--space-3); border-bottom: 1px solid var(--line); }
+.tracking > header h3 { margin: 0; font: var(--text-heading); font-size: 17px; color: var(--hull); }
+.tracking > header .seg { margin-right: auto; }
+.tracking > header .seg button { height: 32px; }
+.seg-count { margin-left: var(--space-2); font-variant-numeric: tabular-nums; opacity: 0.7; }
+.track-picker h4 { display: flex; gap: var(--space-2); align-items: baseline; flex-wrap: wrap; margin: var(--space-4) 0 var(--space-2); font: var(--text-small); font-weight: 600; color: var(--hull); }
+.track-picker h4 .muted { font-weight: 400; }
+.track-picker h4 .link { margin-left: auto; }
+.chip-row { display: flex; gap: var(--space-3); align-items: baseline; }
+.chip-row .chips { margin-bottom: var(--space-2); }
+.chip-label { flex: none; width: 76px; font: var(--text-small); color: var(--hull-muted); }
+.group-now { margin: var(--space-1) 0 0; }
+.pick-one { margin-top: var(--space-4); padding-top: var(--space-1); border-top: 1px solid var(--line); }
+.tracking > footer { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.tracking > footer .alert-settings { padding-bottom: 0; border-bottom: 0; }
+.tracking > footer .watch-list { margin-top: var(--space-3); border-top: 1px solid var(--line); }
 .pick-list, .watch-list { list-style: none; margin: 0; padding: 0; font: var(--text-small); }
-.pick-list { max-height: 250px; overflow: auto; border-top: 1px solid var(--line); }
+/* The one scrolling list: tall enough to see plenty at once, short enough to keep the matches in reach. */
+.pick-list { max-height: min(440px, 55vh); overflow: auto; border-top: 1px solid var(--line); }
 .pick-list li, .watch-list li {
   display: flex; gap: var(--space-3); align-items: center; padding: var(--space-2) 0; border-bottom: 1px solid var(--line);
 }
@@ -446,7 +477,13 @@ th[data-drop="after"] { box-shadow: inset -2px 0 0 var(--hull); }
   padding: var(--space-4); background: var(--chart-raised); border: 1px solid var(--line-strong); border-radius: var(--radius-md);
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.18); animation: tour-in 0.2s ease-out;
 }
-.tour-offer p { margin: 0; }
+.tour-offer p, .listen-offer p { margin: 0; }
+.listen-offer {
+  position: fixed; right: var(--space-6); bottom: var(--space-6); z-index: 50; width: min(360px, calc(100vw - 32px));
+  padding: var(--space-4); background: var(--chart-raised); border: 1px solid var(--line-strong); border-radius: var(--radius-md);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.18); animation: tour-in 0.2s ease-out;
+}
+.listen-offer b { color: var(--hull); }
 .tour { position: fixed; inset: 0; z-index: 60; }
 .tour-dim { position: fixed; inset: 0; background: rgb(10 20 30 / 0.45); }
 .tour-spot {
@@ -466,4 +503,4 @@ th[data-drop="after"] { box-shadow: inset -2px 0 0 var(--hull); }
 .tour-actions { margin-top: var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .tour-actions span { display: flex; gap: var(--space-2); }
 @keyframes tour-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } .tour-card, .tour-offer { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } .tour-card, .tour-offer, .listen-offer { animation: none; } }
