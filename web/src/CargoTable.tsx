@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from "react";
 import { fmtK } from "./num";
 import type { Cargo } from "./extract";
 import type { StoredEmail } from "./store";
-import { openDateKey } from "./dates";
+import { openDateKey, shortLaycan } from "./dates";
 import { downloadXlsx, emailColumns, num, text, type Column } from "./xlsx";
 import {
   collapse, emailCell, firstPlace, fromCell, groupSightings, PinButton, receivedCell, Sightings, useColumnOrder, useTable, ZoneCell, zoneOf,
@@ -58,7 +58,8 @@ export function cargoViews(emails: StoredEmail[], z: Pick<ZoneProps, "zonesReady
       };
     }),
   );
-  return groupSightings(rows, cargoKey);
+  // Brokers often leave the account out when they pass an order on: keep it from an earlier email of the same order.
+  return groupSightings(rows, cargoKey).map((r) => (r.account ? r : { ...r, account: r.earlier.find((e) => e.account)?.account ?? null }));
 }
 
 /** One row per cargo order, with the same order from other emails under "×N". */
@@ -94,7 +95,7 @@ export function CargoTable({ emails, day, ...z }: { emails: StoredEmail[]; day: 
     { id: "loadZone", head: (d) => t.th("Zone", "zone", false, d), cell: (r) => <td>{zone(r, "load")}</td> },
     { id: "discharge", head: (d) => t.th("Discharge / redelivery", "discharge_location", false, d), cell: (r) => <td className="place">{r.discharge_location ?? "–"}</td> },
     { id: "dischargeZone", head: (d) => t.th("Zone", "dischargeZone", false, d), cell: (r) => <td>{zone(r, "discharge")}</td> },
-    { id: "laycan", head: (d) => t.th("Laycan", "laycanKey", false, d), cell: (r) => <td className="nowrap">{r.laycan ?? "–"}</td> },
+    { id: "laycan", head: (d) => t.th("Laycan", "laycanKey", false, d), cell: (r) => <td className="nowrap laycan" title={r.laycan ?? undefined}>{shortLaycan(r.laycan) ?? "–"}</td> },
     { id: "account", head: (d) => t.th("Account", "account", false, d), cell: (r) => <td className="clip narrow">{r.account ?? "–"}</td> },
     { id: "vessel", head: plain("vessel", "Ship wanted"), cell: (r) => <td className="clip" title={r.vessel ?? undefined}>{r.vessel ?? "–"}</td> },
     { id: "terms", head: plain("terms", "Rates / duration"), cell: (r) => <td className="clip narrow" title={r.terms ?? undefined}>{r.terms ?? "–"}</td> },
@@ -123,7 +124,7 @@ export function CargoTable({ emails, day, ...z }: { emails: StoredEmail[]; day: 
   return (
     <>
       <div className="results-bar">
-        <input className="filter" placeholder="Search for a cargo, port, charterer…" value={t.filter} onChange={(e) => t.setFilter(e.target.value)} />
+        <input className="filter" placeholder="Search for a cargo, account, port…" value={t.filter} onChange={(e) => t.setFilter(e.target.value)} />
         <span className="muted small">{t.shown.length === views.length ? `${views.length} orders` : `${t.shown.length} of ${views.length}`}</span>
         {c.custom && <button className="link small" onClick={c.reset}>Reset columns</button>}
         <button onClick={() => downloadXlsx(t.shown, COLUMNS, "Cargoes", `Mail AI cargoes ${day}.xlsx`)} disabled={!t.shown.length}>

@@ -1,5 +1,5 @@
 /**
- * Tracking for Matches: brokers choose the vessels and cargoes they want matches for (one by one, or a group by
+ * Tracking for Matches: brokers choose the vessels and cargoes they want matches for (specific ones, or a group by
  * segment and zone), and Mail AI keeps matching them as emails come in, alerting on new matches that are good enough.
  * Everything is kept in this browser (localStorage), per account, like the rest of the data.
  */

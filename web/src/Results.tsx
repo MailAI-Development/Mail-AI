@@ -32,7 +32,7 @@ export function useCounts(emails: StoredEmail[]) {
 }
 
 export function Results({ emails, zoneProps, footer }: { emails: StoredEmail[]; zoneProps: ZoneProps; footer: ReactNode }) {
-  const [tab, setTab] = useState<"vessels" | "cargoes" | "matches">("vessels");
+  const [tab, setTab] = useState<"vessels" | "cargoes" | "matches">("matches");
   const counts = useCounts(emails);
   const { zonesReady, zoneVersion, rowZones } = zoneProps;
   // Matches: only for what's tracked, worked out again whenever emails come in, whichever tab is open.
@@ -65,7 +65,7 @@ export function Results({ emails, zoneProps, footer }: { emails: StoredEmail[]; 
   const newMatches = shownMatches.filter(tracking.isNew).length;
   if (counts.vessels + counts.cargoes === 0) return null;
   // Matches need both: until there are vessels and cargoes (or with matching off), the tab isn't shown.
-  const tabs = __MATCHES__ && counts.vessels && counts.cargoes ? (["vessels", "cargoes", "matches"] as const) : (["vessels", "cargoes"] as const);
+  const tabs = __MATCHES__ && counts.vessels && counts.cargoes ? (["matches", "vessels", "cargoes"] as const) : (["vessels", "cargoes"] as const);
   const shown = tab === "matches" && tabs.length === 2 ? "vessels" : tab;
   const label = { vessels: "Vessels", cargoes: "Cargoes", matches: "Matches" };
   const count = { ...counts, matches: shownMatches.length };

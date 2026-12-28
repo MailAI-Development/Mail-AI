@@ -17,7 +17,8 @@ import type { VesselView } from "./VesselTable";
 import type { CargoView } from "./CargoTable";
 
 export type Verdict = "ok" | "near" | "no" | "unknown";
-export type Check = { verdict: Verdict; text: string };
+/** `text` is the full reason (hover, alerts, Excel); `short` is what the table cell shows. */
+export type Check = { verdict: Verdict; text: string; short: string };
 export type Match = { vessel: VesselView; cargo: CargoView; size: Check; ballast: Check; timing: Check; ballastDays: [number, number] | null; score: number };
 
 const DAY = 864e5;
@@ -80,21 +81,21 @@ export function wantedSizes(wanted: string | null): [number, number][] {
 }
 
 export function checkSize(dwt: number | null, c: Cargo): Check {
-  if (dwt == null) return { verdict: "unknown", text: "Vessel size not given" };
+  if (dwt == null) return { verdict: "unknown", text: "Vessel size not given", short: "Not given" };
   const w = dwtWindow(c);
   if (w) {
     const [lo, hi] = w;
     const range = `${k(lo)}–${k(hi)}`;
-    if (dwt >= lo && dwt <= hi) return { verdict: "ok", text: `${fmtK(dwt)}K fits ${range}` };
-    if (dwt >= lo - 2 && dwt <= hi + 5) return { verdict: "near", text: `${fmtK(dwt)}K is just outside ${range}` };
-    return { verdict: "no", text: `${fmtK(dwt)}K is outside ${range}` };
+    if (dwt >= lo && dwt <= hi) return { verdict: "ok", text: `${fmtK(dwt)}K fits ${range}`, short: "Fits" };
+    if (dwt >= lo - 2 && dwt <= hi + 5) return { verdict: "near", text: `${fmtK(dwt)}K is just outside ${range}`, short: "Just outside" };
+    return { verdict: "no", text: `${fmtK(dwt)}K is outside ${range}`, short: "Doesn't fit" };
   }
   const sizes = wantedSizes(c.vessel);
-  if (!sizes.length) return { verdict: "unknown", text: "Size wanted not given" };
+  if (!sizes.length) return { verdict: "unknown", text: "Size wanted not given", short: "Not given" };
   const wanted = c.vessel!.split(",")[0].trim();
-  if (sizes.some(([lo, hi]) => dwt >= lo && dwt <= hi)) return { verdict: "ok", text: `${fmtK(dwt)}K fits ${wanted}` };
-  if (sizes.some(([lo, hi]) => dwt >= lo - 3 && dwt <= hi + 3)) return { verdict: "near", text: `${fmtK(dwt)}K is just outside ${wanted}` };
-  return { verdict: "no", text: `${fmtK(dwt)}K doesn't fit ${wanted}` };
+  if (sizes.some(([lo, hi]) => dwt >= lo && dwt <= hi)) return { verdict: "ok", text: `${fmtK(dwt)}K fits ${wanted}`, short: "Fits" };
+  if (sizes.some(([lo, hi]) => dwt >= lo - 3 && dwt <= hi + 3)) return { verdict: "near", text: `${fmtK(dwt)}K is just outside ${wanted}`, short: "Just outside" };
+  return { verdict: "no", text: `${fmtK(dwt)}K doesn't fit ${wanted}`, short: "Doesn't fit" };
 }
 
 // ── Ballast ─────────────────────────────────────────────────────────────
@@ -158,16 +159,17 @@ export const MAX_BALLAST = (dwt: number | null) => (dwt != null && dwt < 70 ? 20
 
 function checkBallast(v: VesselView, c: CargoView, days: [number, number] | null): Check {
   const to = c.kind === "time_charter" ? "delivery" : "load";
-  if (!v.zone || v.zone === UNKNOWN) return { verdict: "unknown", text: "Vessel's open zone unknown" };
-  if (!c.zone || c.zone === UNKNOWN) return { verdict: "unknown", text: `${to === "load" ? "Load" : "Delivery"} zone unknown` };
-  if (!days) return { verdict: "unknown", text: `No sailing time for ${v.zone} to ${c.zone}` };
+  if (!v.zone || v.zone === UNKNOWN) return { verdict: "unknown", text: "Vessel's open zone unknown", short: "Zone unknown" };
+  if (!c.zone || c.zone === UNKNOWN) return { verdict: "unknown", text: `${to === "load" ? "Load" : "Delivery"} zone unknown`, short: "Zone unknown" };
+  if (!days) return { verdict: "unknown", text: `No sailing time for ${v.zone} to ${c.zone}`, short: "Unknown" };
   const [lo, hi] = days;
   const text = v.zone === c.zone ? `Same zone, ~${lo}–${hi} days` : `${v.zone} to ${c.zone}, ~${lo}–${hi} days`;
   const estimate = v.zone === c.zone ? 2 : sailingDays(v.zone, c.zone)!;
   const max = MAX_BALLAST(v.dwt_k);
-  if (estimate > max) return { verdict: "no", text: `${text}: over ${max} days` };
-  if (hi <= 10) return { verdict: "ok", text };
-  return { verdict: "near", text: `${text} (long ballast)` };
+  const span = `${lo}–${hi} days`;
+  if (estimate > max) return { verdict: "no", text: `${text}: over ${max} days`, short: "Too far" };
+  if (hi <= 10) return { verdict: "ok", text, short: span };
+  return { verdict: "near", text: `${text} (long ballast)`, short: `Long, ${span}` };
 }
 
 // ── Timing ──────────────────────────────────────────────────────────────
@@ -184,22 +186,22 @@ const daysRange = (a: number, b: number) => (a === b ? plural(a) : `${a}–${b} 
 function checkTiming(v: VesselView, c: CargoView, days: [number, number] | null): Check {
   const open = dateWindow(v.open_date, v.received);
   const laycan = dateWindow(c.laycan, c.received);
-  if (!open) return { verdict: "unknown", text: "Open date not given" };
-  if (!laycan) return { verdict: "unknown", text: "Laycan not given" };
+  if (!open) return { verdict: "unknown", text: "Open date not given", short: "Not given" };
+  if (!laycan) return { verdict: "unknown", text: "Laycan not given", short: "Not given" };
   const [lo, hi] = days ?? [0, 10]; // zone unknown: allow up to 10 days
   const arrive: [number, number] = [open[0] + lo * DAY, open[1] + hi * DAY];
   const [ls, le] = laycan;
   const when = `Arrives ~${fmtRange(arrive)}${days ? "" : " (assuming ≤10 days' ballast)"}`;
-  if (arrive[1] >= ls && arrive[0] <= le) return { verdict: "ok", text: when };
+  if (arrive[1] >= ls && arrive[0] <= le) return { verdict: "ok", text: when, short: "On time" };
   // Outside the laycan: the verdict goes by the best case (the nearest end of the arrival window), the text gives both.
   if (arrive[0] > le) {
     const late = Math.round((arrive[0] - le) / DAY);
     const text = `${when}, ${daysRange(late, Math.round((arrive[1] - le) / DAY))} after laycan`;
-    return { verdict: late <= SLACK ? "near" : "no", text };
+    return { verdict: late <= SLACK ? "near" : "no", text, short: `${plural(late)} late` };
   }
   const early = Math.round((ls - arrive[1]) / DAY);
   const text = `${when}, ${daysRange(early, Math.round((ls - arrive[0]) / DAY))} before laycan`;
-  return { verdict: "near", text: `${text}${early > SLACK ? " (would slow down or wait)" : ""}` };
+  return { verdict: "near", text: `${text}${early > SLACK ? " (would slow down or wait)" : ""}`, short: `${plural(early)} early` };
 }
 
 // ── Matching ────────────────────────────────────────────────────────────

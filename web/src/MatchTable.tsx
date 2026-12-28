@@ -1,9 +1,9 @@
 /**
- * The Matches tab. Brokers choose what to track (vessels or cargoes, one by one or as a group by segment and zone);
+ * The Matches tab. Brokers choose what to track (specific vessels or cargoes, or a group by segment and zone);
  * Mail AI keeps matching those as emails come in, shows the matches (filtered by how good they are, searchable),
  * and alerts on new ones.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { dwtWindow, MAX_SCORE, suitability, type Check, type Match } from "./match";
 import type { CargoView } from "./CargoTable";
 import { cargoKey, fmtQty } from "./CargoTable";
@@ -11,7 +11,7 @@ import { fmtK } from "./num";
 import type { VesselView } from "./VesselTable";
 import { vesselKey } from "./VesselTable";
 import { UNKNOWN, zoneCodes } from "./zones";
-import { dateWindow } from "./dates";
+import { dateWindow, shortLaycan } from "./dates";
 import { useKept } from "./kept";
 import { downloadXlsx, num, text, when, type Column } from "./xlsx";
 import {
@@ -69,7 +69,7 @@ function Fit({ check, label }: { check: Check; label: string }) {
   return (
     <td>
       <span className={`fit ${check.verdict}`} title={`${label}: ${check.text}`}>
-        <span aria-hidden="true">{mark}</span> {check.text}
+        <span aria-hidden="true">{mark}</span> {check.short}
       </span>
     </td>
   );
@@ -93,9 +93,9 @@ function Suitability({ m, rank }: { m: Match; rank: number }) {
   );
 }
 
-const cargoName = (c: CargoView) =>
-  [c.kind === "time_charter" ? "TC" : null, c.cargo ?? (c.kind === "time_charter" ? "Time charter" : "Cargo"), fmtQty(c), c.tolerance].filter(Boolean).join(" ");
-const vesselName = (v: VesselView) => [v.name, v.dwt_k != null && `${fmtK(v.dwt_k)}K`].filter(Boolean).join(" ");
+/** The cargo's name on its own; its quantity is shown apart (cargoQty), as a vessel's DWT is. */
+const cargoName = (c: CargoView) => [c.kind === "time_charter" ? "TC" : null, c.cargo ?? (c.kind === "time_charter" ? "Time charter" : "Cargo")].filter(Boolean).join(" ");
+const cargoQty = (c: CargoView) => [fmtQty(c), c.tolerance].filter(Boolean).join(" ") || null;
 const Place = ({ name, z }: { name: string | null; z: string }) => (
   <>
     {name ?? "?"}
@@ -107,13 +107,19 @@ const NewTag = () => <span className="new-tag">New</span>;
 /** The cargo you're finding vessels for. */
 function CargoHead({ c, n, hidden }: { c: CargoView; n: number; hidden: number }) {
   const w = dwtWindow(c);
-  const facts = [`Laycan ${c.laycan ?? "not given"}`, w ? `takes ${k(w[0])}–${k(w[1])} DWT` : c.vessel, c.account].filter(Boolean);
+  // The laycan and the DWT range stand out; the rest of the line is muted. The account comes last.
+  const facts: ReactNode[] = [
+    fmtQty(c) ? <><span className="val">{fmtQty(c)}</span>{c.tolerance && ` ${c.tolerance}`}</> : null,
+    <>Laycan {c.laycan ? <span className="val">{shortLaycan(c.laycan)}</span> : "not given"}</>,
+    w ? <>takes <span className="val">{k(w[0])}–{k(w[1])}</span> DWT</> : c.vessel,
+    c.account,
+  ].filter(Boolean);
   return (
     <header>
       <h3>{cargoName(c)}</h3>
       <p>
         <Place name={c.load_location} z={c.zone} /> → {c.discharge_location ?? "?"}
-        <span className="muted"> · {facts.join(" · ")}</span>
+        <span className="muted">{facts.map((f, i) => <Fragment key={i}> · {f}</Fragment>)}</span>
       </p>
       <span className="muted count">{plural(n, "vessel")}{hidden > 0 && `, ${hidden} weaker hidden`}</span>
     </header>
@@ -122,13 +128,17 @@ function CargoHead({ c, n, hidden }: { c: CargoView; n: number; hidden: number }
 
 /** The vessel you're finding cargoes for. */
 function VesselHead({ v, n, hidden }: { v: VesselView; n: number; hidden: number }) {
-  const size = [v.dwt_k != null && `${fmtK(v.dwt_k)}K DWT`, v.built && `built ${v.built}`].filter(Boolean).join(", ");
+  const facts: ReactNode[] = [
+    v.open_date ? <span className="val">{v.open_date}</span> : "date not given",
+    v.dwt_k != null ? <><span className="val">{fmtK(v.dwt_k)}K</span> DWT</> : null,
+    v.built ? <>built <span className="val">{v.built}</span></> : null,
+  ].filter(Boolean);
   return (
     <header>
       <h3>{v.name}</h3>
       <p>
         Open <Place name={v.open_location} z={v.zone} />
-        <span className="muted"> · {[v.open_date ?? "date not given", size].filter(Boolean).join(" · ")}</span>
+        <span className="muted">{facts.map((f, i) => <Fragment key={i}> · {f}</Fragment>)}</span>
       </p>
       <span className="muted count">{plural(n, "cargo", "cargoes")}{hidden > 0 && `, ${hidden} weaker hidden`}</span>
     </header>
@@ -194,7 +204,7 @@ const nouns = (side: Watch["side"]) => (side === "vessel" ? (["vessel", "vessels
 
 /**
  * Choosing what to match, all in one place: a group by size and zone first (applied as soon as a chip is tapped),
- * then picking cargoes or vessels one by one.
+ * then picking specific cargoes or vessels.
  */
 function TrackPicker({ vessels, cargoes, tracking, side }: { vessels: VesselView[]; cargoes: CargoView[]; tracking: Tracking; side: Watch["side"] }) {
   const [query, setQuery] = useKept(`matches:pick:${side}`, "");
@@ -210,10 +220,10 @@ function TrackPicker({ vessels, cargoes, tracking, side }: { vessels: VesselView
     if (side === "vessel")
       return vessels
         .filter((v) => has(q, v.name, v.open_location, v.zone, v.open_date, v.from, v.subject, vesselSegment(v.dwt_k), v.dwt_k != null && `${fmtK(v.dwt_k)}K`))
-        .map((v) => ({ key: vesselKey(v), label: vesselName(v), detail: [v.open_location, zone(v.zone), v.open_date, vesselSegment(v.dwt_k)].filter(Boolean).join(" · "), from: v.from }));
+        .map((v) => ({ key: vesselKey(v), label: v.name ?? "", detail: [v.dwt_k != null && `${fmtK(v.dwt_k)}K DWT`, v.open_location, zone(v.zone), v.open_date, vesselSegment(v.dwt_k)].filter(Boolean).join(" · "), from: v.from }));
     return cargoes
       .filter((c) => has(q, c.cargo, c.account, c.load_location, c.discharge_location, c.zone, c.laycan, c.vessel, c.from, c.subject, ...cargoSegments(c)))
-      .map((c) => ({ key: cargoKey(c), label: cargoName(c), detail: [`${c.load_location ?? "?"} → ${c.discharge_location ?? "?"}`, zone(c.zone), c.laycan, c.account].filter(Boolean).join(" · "), from: c.from }));
+      .map((c) => ({ key: cargoKey(c), label: cargoName(c), detail: [cargoQty(c), `${c.load_location ?? "?"} → ${c.discharge_location ?? "?"}`, zone(c.zone), shortLaycan(c.laycan), c.account].filter(Boolean).join(" · "), from: c.from }));
   }, [side, q, vessels, cargoes]);
   // A–Z by name, so a vessel or cargo is easy to find.
   const sorted = useMemo(() => [...items].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }) || a.detail.localeCompare(b.detail)), [items]);
@@ -253,11 +263,11 @@ function TrackPicker({ vessels, cargoes, tracking, side }: { vessels: VesselView
       {/* Folded away to start with: most start from a size and zone. Opening or closing it is kept while switching tabs. */}
       <details className="pick-one" open={pickOpen} onToggle={(e) => setPickOpen((e.currentTarget as HTMLDetailsElement).open)}>
         <summary>
-          Or pick {many} one by one
+          Or pick specific {many}
           {picked > 0 && <span className="muted"> · {picked.toLocaleString()} picked</span>}
         </summary>
         <div className="results-bar">
-          <input className="filter" placeholder={side === "vessel" ? "Search vessels: name, port, zone, size, sender…" : "Search cargoes: cargo, port, zone, charterer, sender…"}
+          <input className="filter" placeholder={side === "vessel" ? "Search vessels: name, port, zone, size, sender…" : "Search cargoes: cargo, account, port, zone, sender…"}
             value={query} onChange={(e) => setQuery(e.target.value)} aria-label={`Search ${many}`} />
           <span className="muted small">{plural(items.length, one, many)}</span>
         </div>
@@ -328,7 +338,7 @@ type Group = { key: string; side: Watch["side"]; item: VesselView | CargoView; a
 
 // Column widths (px; null shares what's left): rank, suitability, then the other side's details, then size, ballast, timing.
 const CARGO_COLS = [44, 150, 200, 60, 60, 170, 100, null, null, null];
-const VESSEL_COLS = [44, 150, 200, 210, 96, 120, null, null, null];
+const VESSEL_COLS = [44, 150, 170, 100, 210, 96, 120, null, null, null];
 
 const TIER: Record<number, string> = { 6: "Best fit", 5: "Strong", 4: "Good" };
 
@@ -339,6 +349,8 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
   vessels: VesselView[]; cargoes: CargoView[]; matches: Match[]; tracking: Tracking; day: string;
 }) {
   const [query, setQuery] = useKept("matches:query", "");
+  // The "N more not shown" note, once hidden, stays hidden until the page is reloaded.
+  const [levelNoteHidden, setLevelNoteHidden] = useKept("matches:levelNoteHidden", false);
   const [side, setSide] = useKept<Watch["side"]>("matches:side", "cargo");
   // Which results are shown: a tab each. Follows the choice above when that changes, and can be switched on its own.
   const [view, setView] = useKept<Watch["side"]>("matches:view", "cargo");
@@ -443,14 +455,14 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
     const reveal = hidden.length ? LEVELS.find(([lv]) => lv <= top) : undefined;
     return (
       <>
-        {hidden.length > 0 && reveal && (
+        {hidden.length > 0 && reveal && !levelNoteHidden && (
           <p className="notice hidden-by-level small">
             <span>
               <b>{plural(hidden.length, `more ${one}`, `more ${many}`)} not shown:</b>{" "}
               {hidden.length === 1 ? "its" : "their"} matches are all weaker than {TIER[tracking.showMin] ?? "this"}.
               Change <b>Show</b> above to see {hidden.length === 1 ? "it" : "them"}.
             </span>
-            <button className="link" onClick={() => tracking.setShowMin(reveal[0])}>Show {reveal[1].toLowerCase()}</button>
+            <button className="link" onClick={() => setLevelNoteHidden(true)}>Hide</button>
           </p>
         )}
         {list.slice(0, n).map((g) => <MatchGroup key={g.key} g={g} tracking={tracking} />)}
@@ -478,7 +490,7 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
         })}
       </div>
       <div className="results-bar matches-bar">
-        <input className="filter" placeholder="Search matches: vessel, cargo, port, zone, charterer…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search matches" />
+        <input className="filter" placeholder="Search matches: vessel, cargo, account, port, zone…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search matches" />
         <label className="small">
           Order{" "}
           <select value={order} onChange={(e) => setOrder(e.target.value as typeof order)}>
@@ -525,7 +537,7 @@ function MatchGroup({ g, tracking }: { g: Group; tracking: Tracking }) {
               {forCargo ? (
                 <tr><th className="num" title="Rank">#</th><th>Suitability</th><th>Vessel</th><th className="num">DWT</th><th className="num">Built</th><th>Open</th><th>Open date</th><th>Size</th><th>Ballast</th><th>Timing</th></tr>
               ) : (
-                <tr><th className="num" title="Rank">#</th><th>Suitability</th><th>Cargo</th><th>Load → discharge</th><th>Laycan</th><th>Account</th><th>Size</th><th>Ballast</th><th>Timing</th></tr>
+                <tr><th className="num" title="Rank">#</th><th>Suitability</th><th>Cargo</th><th>Qty</th><th>Load → discharge</th><th>Laycan</th><th>Account</th><th>Size</th><th>Ballast</th><th>Timing</th></tr>
               )}
             </thead>
             <tbody>
@@ -543,8 +555,9 @@ function MatchGroup({ g, tracking }: { g: Group; tracking: Tracking }) {
                   ) : (
                     <>
                       <td className="strong nowrap cut" title={cargoName(m.cargo)}><span className="named"><span className="nm">{cargoName(m.cargo)}</span>{tracking.isNew(m) && <NewTag />}</span></td>
+                      <td className="qty" title={cargoQty(m.cargo) ?? undefined}>{fmtQty(m.cargo) ?? "–"}{m.cargo.tolerance && <span className="tol">{m.cargo.tolerance}</span>}</td>
                       <td className="cut" title={`${m.cargo.load_location ?? "?"} → ${m.cargo.discharge_location ?? "?"}`}><Place name={m.cargo.load_location} z={m.cargo.zone} /> → {m.cargo.discharge_location ?? "?"}</td>
-                      <td className="cut" title={m.cargo.laycan ?? undefined}>{m.cargo.laycan ?? "–"}</td>
+                      <td className="cut" title={m.cargo.laycan ?? undefined}>{shortLaycan(m.cargo.laycan) ?? "–"}</td>
                       <td className="cut" title={m.cargo.account ?? undefined}>{m.cargo.account ?? "–"}</td>
                     </>
                   )}
