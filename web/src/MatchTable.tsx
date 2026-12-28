@@ -3,7 +3,7 @@
  * Mail AI keeps matching those as emails come in, shows the matches (filtered by how good they are, searchable),
  * and alerts on new ones.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { dwtWindow, MAX_SCORE, suitability, type Check, type Match } from "./match";
 import type { CargoView } from "./CargoTable";
 import { cargoKey, fmtQty } from "./CargoTable";
@@ -107,13 +107,18 @@ const NewTag = () => <span className="new-tag">New</span>;
 /** The cargo you're finding vessels for. */
 function CargoHead({ c, n, hidden }: { c: CargoView; n: number; hidden: number }) {
   const w = dwtWindow(c);
-  const facts = [c.account, `Laycan ${shortLaycan(c.laycan) ?? "not given"}`, w ? `takes ${k(w[0])}–${k(w[1])} DWT` : c.vessel].filter(Boolean);
+  // The laycan and the DWT range stand out; the rest of the line is muted. The account comes last.
+  const facts: ReactNode[] = [
+    <>Laycan {c.laycan ? <span className="val">{shortLaycan(c.laycan)}</span> : "not given"}</>,
+    w ? <>takes <span className="val">{k(w[0])}–{k(w[1])}</span> DWT</> : c.vessel,
+    c.account,
+  ].filter(Boolean);
   return (
     <header>
       <h3>{cargoName(c)}</h3>
       <p>
         <Place name={c.load_location} z={c.zone} /> → {c.discharge_location ?? "?"}
-        <span className="muted"> · {facts.join(" · ")}</span>
+        <span className="muted">{facts.map((f, i) => <Fragment key={i}> · {f}</Fragment>)}</span>
       </p>
       <span className="muted count">{plural(n, "vessel")}{hidden > 0 && `, ${hidden} weaker hidden`}</span>
     </header>
@@ -122,13 +127,16 @@ function CargoHead({ c, n, hidden }: { c: CargoView; n: number; hidden: number }
 
 /** The vessel you're finding cargoes for. */
 function VesselHead({ v, n, hidden }: { v: VesselView; n: number; hidden: number }) {
-  const size = [v.dwt_k != null && `${fmtK(v.dwt_k)}K DWT`, v.built && `built ${v.built}`].filter(Boolean).join(", ");
+  const facts: ReactNode[] = [
+    v.open_date ? <span className="val">{v.open_date}</span> : "date not given",
+    v.dwt_k != null || v.built ? <>{v.dwt_k != null && <><span className="val">{fmtK(v.dwt_k)}K</span> DWT</>}{v.dwt_k != null && v.built && ", "}{v.built && `built ${v.built}`}</> : null,
+  ].filter(Boolean);
   return (
     <header>
       <h3>{v.name}</h3>
       <p>
         Open <Place name={v.open_location} z={v.zone} />
-        <span className="muted"> · {[v.open_date ?? "date not given", size].filter(Boolean).join(" · ")}</span>
+        <span className="muted">{facts.map((f, i) => <Fragment key={i}> · {f}</Fragment>)}</span>
       </p>
       <span className="muted count">{plural(n, "cargo", "cargoes")}{hidden > 0 && `, ${hidden} weaker hidden`}</span>
     </header>
@@ -213,7 +221,7 @@ function TrackPicker({ vessels, cargoes, tracking, side }: { vessels: VesselView
         .map((v) => ({ key: vesselKey(v), label: vesselName(v), detail: [v.open_location, zone(v.zone), v.open_date, vesselSegment(v.dwt_k)].filter(Boolean).join(" · "), from: v.from }));
     return cargoes
       .filter((c) => has(q, c.cargo, c.account, c.load_location, c.discharge_location, c.zone, c.laycan, c.vessel, c.from, c.subject, ...cargoSegments(c)))
-      .map((c) => ({ key: cargoKey(c), label: cargoName(c), detail: [c.account, `${c.load_location ?? "?"} → ${c.discharge_location ?? "?"}`, zone(c.zone), shortLaycan(c.laycan)].filter(Boolean).join(" · "), from: c.from }));
+      .map((c) => ({ key: cargoKey(c), label: cargoName(c), detail: [`${c.load_location ?? "?"} → ${c.discharge_location ?? "?"}`, zone(c.zone), shortLaycan(c.laycan), c.account].filter(Boolean).join(" · "), from: c.from }));
   }, [side, q, vessels, cargoes]);
   // A–Z by name, so a vessel or cargo is easy to find.
   const sorted = useMemo(() => [...items].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }) || a.detail.localeCompare(b.detail)), [items]);

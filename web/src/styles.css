@@ -489,6 +489,8 @@ table.matches tr.top td.rank { color: var(--hull); font-weight: 600; }
 .suit .meter i.on { background: currentColor; }
 .match-group > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-4); align-items: baseline; margin-bottom: var(--space-2); }
 .match-group h3 { margin: 0; font: var(--text-heading); font-size: 17px; color: var(--hull); }
+/* In a group heading's muted line: the dates and sizes worth reading at a glance */
+.match-group header .val { color: var(--hull); }
 .match-group > header p { grid-column: 1; margin: 2px 0 0; }
 .match-group > header .count { grid-column: 2; grid-row: 1; font: var(--text-small); }
 .fit { font: var(--text-small); white-space: nowrap; }
