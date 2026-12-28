@@ -130,7 +130,8 @@ function CargoHead({ c, n, hidden }: { c: CargoView; n: number; hidden: number }
 function VesselHead({ v, n, hidden }: { v: VesselView; n: number; hidden: number }) {
   const facts: ReactNode[] = [
     v.open_date ? <span className="val">{v.open_date}</span> : "date not given",
-    v.dwt_k != null || v.built ? <>{v.dwt_k != null && <><span className="val">{fmtK(v.dwt_k)}K</span> DWT</>}{v.dwt_k != null && v.built && ", "}{v.built && `built ${v.built}`}</> : null,
+    v.dwt_k != null ? <><span className="val">{fmtK(v.dwt_k)}K</span> DWT</> : null,
+    v.built ? <>built <span className="val">{v.built}</span></> : null,
   ].filter(Boolean);
   return (
     <header>
