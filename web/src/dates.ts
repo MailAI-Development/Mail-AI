@@ -80,3 +80,13 @@ export function dateWindow(s: string | null, receivedIso: string): [number, numb
   if (/\b(ONWARDS?|ONW)\b/.test(clean)) end = Math.max(end, start + 14 * DAY);
   return [start, Math.max(start, end)];
 }
+
+/**
+ * A laycan short enough for a table cell: alternatives ("15 JAN ONWARDS OR 25 JAN ONW OR 10 FEB ONWARDS") show the
+ * first one and how many more, e.g. "15 JAN ONWARDS +2 more". Show the full text on hover; exports keep it whole.
+ */
+export function shortLaycan(s: string | null | undefined): string | null {
+  if (!s) return null;
+  const parts = s.split(/\s+OR\s+/i).map((p) => p.trim()).filter(Boolean);
+  return parts.length > 1 ? `${parts[0]} +${parts.length - 1} more` : s;
+}

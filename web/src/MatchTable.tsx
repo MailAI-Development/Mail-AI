@@ -1,5 +1,5 @@
 /**
- * The Matches tab. Brokers choose what to track (vessels or cargoes, one by one or as a group by segment and zone);
+ * The Matches tab. Brokers choose what to track (specific vessels or cargoes, or a group by segment and zone);
  * Mail AI keeps matching those as emails come in, shows the matches (filtered by how good they are, searchable),
  * and alerts on new ones.
  */
@@ -11,7 +11,7 @@ import { fmtK } from "./num";
 import type { VesselView } from "./VesselTable";
 import { vesselKey } from "./VesselTable";
 import { UNKNOWN, zoneCodes } from "./zones";
-import { dateWindow } from "./dates";
+import { dateWindow, shortLaycan } from "./dates";
 import { useKept } from "./kept";
 import { downloadXlsx, num, text, when, type Column } from "./xlsx";
 import {
@@ -107,7 +107,7 @@ const NewTag = () => <span className="new-tag">New</span>;
 /** The cargo you're finding vessels for. */
 function CargoHead({ c, n, hidden }: { c: CargoView; n: number; hidden: number }) {
   const w = dwtWindow(c);
-  const facts = [`Laycan ${c.laycan ?? "not given"}`, w ? `takes ${k(w[0])}–${k(w[1])} DWT` : c.vessel, c.account].filter(Boolean);
+  const facts = [`Laycan ${shortLaycan(c.laycan) ?? "not given"}`, w ? `takes ${k(w[0])}–${k(w[1])} DWT` : c.vessel, c.account].filter(Boolean);
   return (
     <header>
       <h3>{cargoName(c)}</h3>
@@ -194,7 +194,7 @@ const nouns = (side: Watch["side"]) => (side === "vessel" ? (["vessel", "vessels
 
 /**
  * Choosing what to match, all in one place: a group by size and zone first (applied as soon as a chip is tapped),
- * then picking cargoes or vessels one by one.
+ * then picking specific cargoes or vessels.
  */
 function TrackPicker({ vessels, cargoes, tracking, side }: { vessels: VesselView[]; cargoes: CargoView[]; tracking: Tracking; side: Watch["side"] }) {
   const [query, setQuery] = useKept(`matches:pick:${side}`, "");
@@ -253,7 +253,7 @@ function TrackPicker({ vessels, cargoes, tracking, side }: { vessels: VesselView
       {/* Folded away to start with: most start from a size and zone. Opening or closing it is kept while switching tabs. */}
       <details className="pick-one" open={pickOpen} onToggle={(e) => setPickOpen((e.currentTarget as HTMLDetailsElement).open)}>
         <summary>
-          Or pick {many} one by one
+          Or pick specific {many}
           {picked > 0 && <span className="muted"> · {picked.toLocaleString()} picked</span>}
         </summary>
         <div className="results-bar">
@@ -544,7 +544,7 @@ function MatchGroup({ g, tracking }: { g: Group; tracking: Tracking }) {
                     <>
                       <td className="strong nowrap cut" title={cargoName(m.cargo)}><span className="named"><span className="nm">{cargoName(m.cargo)}</span>{tracking.isNew(m) && <NewTag />}</span></td>
                       <td className="cut" title={`${m.cargo.load_location ?? "?"} → ${m.cargo.discharge_location ?? "?"}`}><Place name={m.cargo.load_location} z={m.cargo.zone} /> → {m.cargo.discharge_location ?? "?"}</td>
-                      <td className="cut" title={m.cargo.laycan ?? undefined}>{m.cargo.laycan ?? "–"}</td>
+                      <td className="cut" title={m.cargo.laycan ?? undefined}>{shortLaycan(m.cargo.laycan) ?? "–"}</td>
                       <td className="cut" title={m.cargo.account ?? undefined}>{m.cargo.account ?? "–"}</td>
                     </>
                   )}

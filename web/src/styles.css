@@ -419,6 +419,8 @@ tbody tr.sighting td:first-child { padding-left: var(--space-6); }
 }
 table.matches { table-layout: fixed; min-width: 1180px; }
 table.matches td.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long laycan that isn't a list of alternatives: cut, full text on hover */
+td.laycan { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
 /* A long name is cut, but its New tag always shows in full. */
 table.matches .named { display: flex; align-items: center; min-width: 0; }
 table.matches .named .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

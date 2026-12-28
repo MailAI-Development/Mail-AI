@@ -57,7 +57,7 @@ export function tableSteps({ ready = () => {}, sample = false }: { ready?: () =>
       target: ".tracking",
       before: on("Matches"),
       title: "Matches: choose what to match",
-      body: <p>Pick <b>Vessels for my cargoes</b> or <b>Cargoes for my vessels</b>. Tap a <b>size and zone</b>, like Supramax in ECSA, or open <b>pick one by one</b> below it. Matches appear underneath straight away.</p>,
+      body: <p>Pick <b>Vessels for my cargoes</b> or <b>Cargoes for my vessels</b>. Tap a <b>size and zone</b>, like Supramax in ECSA, or <b>pick specific cargoes or vessels</b> below it. Matches appear underneath straight away.</p>,
     },
     {
       target: ".tracking .alert-settings",
