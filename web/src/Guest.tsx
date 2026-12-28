@@ -198,7 +198,7 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
       body: <p><b>Sign in with Microsoft</b> and Mail AI reads your inbox itself, as emails arrive. <b>Free for 7 days</b>, no card.</p>,
     },
   ];
-  const { tour } = useTour("guest", steps, !!store, "bringing emails in, the tables and Matches");
+  const { tour } = useTour("guest", steps, !!store, "bringing emails in, Matches and the tables");
 
   const busy = items.some((i) => i.state === "reading" || i.state === "waiting" || i.state === "extracting");
   const out = allowance?.left === 0;

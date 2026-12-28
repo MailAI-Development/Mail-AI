@@ -1,4 +1,4 @@
-/** Walkthrough steps for the tables and Matches, shared by drag-in mode and the signed-in workspace (Tour.tsx). */
+/** Walkthrough steps for Matches and the tables, shared by drag-in mode and the signed-in workspace (Tour.tsx). */
 import type { TourStep } from "./Tour";
 
 /** Click a tab or button (the first under `selector` whose text includes `text`), unless it's already selected. */
@@ -13,7 +13,7 @@ const openTab = (name: "Vessels" | "Cargoes" | "Matches") => press(".results > .
 const inTurn = (...actions: (() => void)[]) => actions.forEach((a, i) => setTimeout(a, i * 120));
 
 /**
- * The tables, then Matches. `ready` runs first on each step (e.g. open the sample so there's something to show).
+ * Matches, then the tables. `ready` runs first on each step (e.g. open the sample so there's something to show).
  * `sample`: the drag-in sample, where the tour may track its cargoes itself so there are matches to point at;
  * on real data it never changes what's tracked, and the steps that need matches are skipped until there are some.
  */
@@ -34,24 +34,6 @@ export function tableSteps({ ready = () => {}, sample = false }: { ready?: () =>
   ];
 
   return [
-    {
-      target: ".results > .tabs",
-      before: on("Vessels"),
-      title: "Vessels and cargoes",
-      body: <p>Every email becomes rows: <b>open vessels</b> on one tab, <b>cargo orders</b> (time charters marked TC) on the other.</p>,
-    },
-    {
-      target: ".results tbody tr:first-child",
-      before: on("Vessels"),
-      title: "Working the list",
-      body: <p>Click a heading to <b>sort</b>, and drag headings to <b>reorder columns</b>. <b>Pin</b> rows you're working to keep them on top, and click a zone to <b>correct it</b>; Mail AI remembers.</p>,
-    },
-    {
-      target: ".results-bar",
-      before: on("Vessels"),
-      title: "Search, filter, export",
-      body: <p><b>Search</b> by vessel, port or sender, <b>filter by zone</b> with the chips below, and <b>export to Excel</b> what you see.</p>,
-    },
     // Matches (these steps find nothing and are skipped until there are both vessels and cargoes).
     {
       target: ".tracking",
@@ -75,6 +57,25 @@ export function tableSteps({ ready = () => {}, sample = false }: { ready?: () =>
           You see <b>Best fit</b> to start with: choose more under Show.
         </p>
       ),
+    },
+    // Then the tables.
+    {
+      target: ".results > .tabs",
+      before: on("Vessels"),
+      title: "Vessels and cargoes",
+      body: <p>Every email becomes rows: <b>open vessels</b> on one tab, <b>cargo orders</b> (time charters marked TC) on the other.</p>,
+    },
+    {
+      target: ".results tbody tr:first-child",
+      before: on("Vessels"),
+      title: "Working the list",
+      body: <p>Click a heading to <b>sort</b>, and drag headings to <b>reorder columns</b>. <b>Pin</b> rows you're working to keep them on top, and click a zone to <b>correct it</b>; Mail AI remembers.</p>,
+    },
+    {
+      target: ".results-bar",
+      before: on("Vessels"),
+      title: "Search, filter, export",
+      body: <p><b>Search</b> by vessel, port or sender, <b>filter by zone</b> with the chips below, and <b>export to Excel</b> what you see.</p>,
     },
   ];
 }
