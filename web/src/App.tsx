@@ -370,7 +370,7 @@ function Workspace({ accountId }: { accountId: string }) {
       body: <p>Results stay <b>in this browser only</b>, never on our servers. Choose <b>how long to keep them</b>, or clear them.</p>,
     },
   ];
-  const { tour } = useTour("workspace", tourSteps, !!folders && !!store, "reading your inbox, the tables and Matches");
+  const { tour } = useTour("workspace", tourSteps, !!folders && !!store, "reading your inbox, Matches and the tables");
 
   if (folderErr) return <p className="center">Couldn't read your mail folders: {folderErr}</p>;
 
