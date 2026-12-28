@@ -337,7 +337,7 @@ type Group = { key: string; side: Watch["side"]; item: VesselView | CargoView; a
 
 // Column widths (px; null shares what's left): rank, suitability, then the other side's details, then size, ballast, timing.
 const CARGO_COLS = [44, 150, 200, 60, 60, 170, 100, null, null, null];
-const VESSEL_COLS = [44, 150, 150, 150, 210, 96, 120, null, null, null];
+const VESSEL_COLS = [44, 150, 170, 100, 210, 96, 120, null, null, null];
 
 const TIER: Record<number, string> = { 6: "Best fit", 5: "Strong", 4: "Good" };
 
@@ -554,7 +554,7 @@ function MatchGroup({ g, tracking }: { g: Group; tracking: Tracking }) {
                   ) : (
                     <>
                       <td className="strong nowrap cut" title={cargoName(m.cargo)}><span className="named"><span className="nm">{cargoName(m.cargo)}</span>{tracking.isNew(m) && <NewTag />}</span></td>
-                      <td className="nowrap cut" title={cargoQty(m.cargo) ?? undefined}>{cargoQty(m.cargo) ?? "–"}</td>
+                      <td className="qty" title={cargoQty(m.cargo) ?? undefined}>{fmtQty(m.cargo) ?? "–"}{m.cargo.tolerance && <span className="tol">{m.cargo.tolerance}</span>}</td>
                       <td className="cut" title={`${m.cargo.load_location ?? "?"} → ${m.cargo.discharge_location ?? "?"}`}><Place name={m.cargo.load_location} z={m.cargo.zone} /> → {m.cargo.discharge_location ?? "?"}</td>
                       <td className="cut" title={m.cargo.laycan ?? undefined}>{shortLaycan(m.cargo.laycan) ?? "–"}</td>
                       <td className="cut" title={m.cargo.account ?? undefined}>{m.cargo.account ?? "–"}</td>
