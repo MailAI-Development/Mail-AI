@@ -58,7 +58,8 @@ export function cargoViews(emails: StoredEmail[], z: Pick<ZoneProps, "zonesReady
       };
     }),
   );
-  return groupSightings(rows, cargoKey);
+  // Brokers often leave the account out when they pass an order on: keep it from an earlier email of the same order.
+  return groupSightings(rows, cargoKey).map((r) => (r.account ? r : { ...r, account: r.earlier.find((e) => e.account)?.account ?? null }));
 }
 
 /** One row per cargo order, with the same order from other emails under "×N". */
@@ -123,7 +124,7 @@ export function CargoTable({ emails, day, ...z }: { emails: StoredEmail[]; day: 
   return (
     <>
       <div className="results-bar">
-        <input className="filter" placeholder="Search for a cargo, port, charterer…" value={t.filter} onChange={(e) => t.setFilter(e.target.value)} />
+        <input className="filter" placeholder="Search for a cargo, account, port…" value={t.filter} onChange={(e) => t.setFilter(e.target.value)} />
         <span className="muted small">{t.shown.length === views.length ? `${views.length} orders` : `${t.shown.length} of ${views.length}`}</span>
         {c.custom && <button className="link small" onClick={c.reset}>Reset columns</button>}
         <button onClick={() => downloadXlsx(t.shown, COLUMNS, "Cargoes", `Mail AI cargoes ${day}.xlsx`)} disabled={!t.shown.length}>
