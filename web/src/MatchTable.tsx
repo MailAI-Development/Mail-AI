@@ -69,7 +69,7 @@ function Fit({ check, label }: { check: Check; label: string }) {
   return (
     <td>
       <span className={`fit ${check.verdict}`} title={`${label}: ${check.text}`}>
-        <span aria-hidden="true">{mark}</span> {check.text}
+        <span aria-hidden="true">{mark}</span> {check.short}
       </span>
     </td>
   );
@@ -339,6 +339,8 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
   vessels: VesselView[]; cargoes: CargoView[]; matches: Match[]; tracking: Tracking; day: string;
 }) {
   const [query, setQuery] = useKept("matches:query", "");
+  // The "N more not shown" note, once hidden, stays hidden until the page is reloaded.
+  const [levelNoteHidden, setLevelNoteHidden] = useKept("matches:levelNoteHidden", false);
   const [side, setSide] = useKept<Watch["side"]>("matches:side", "cargo");
   // Which results are shown: a tab each. Follows the choice above when that changes, and can be switched on its own.
   const [view, setView] = useKept<Watch["side"]>("matches:view", "cargo");
@@ -443,14 +445,14 @@ export function MatchTable({ vessels, cargoes, matches, tracking, day }: {
     const reveal = hidden.length ? LEVELS.find(([lv]) => lv <= top) : undefined;
     return (
       <>
-        {hidden.length > 0 && reveal && (
+        {hidden.length > 0 && reveal && !levelNoteHidden && (
           <p className="notice hidden-by-level small">
             <span>
               <b>{plural(hidden.length, `more ${one}`, `more ${many}`)} not shown:</b>{" "}
               {hidden.length === 1 ? "its" : "their"} matches are all weaker than {TIER[tracking.showMin] ?? "this"}.
               Change <b>Show</b> above to see {hidden.length === 1 ? "it" : "them"}.
             </span>
-            <button className="link" onClick={() => tracking.setShowMin(reveal[0])}>Show {reveal[1].toLowerCase()}</button>
+            <button className="link" onClick={() => setLevelNoteHidden(true)}>Hide</button>
           </p>
         )}
         {list.slice(0, n).map((g) => <MatchGroup key={g.key} g={g} tracking={tracking} />)}
