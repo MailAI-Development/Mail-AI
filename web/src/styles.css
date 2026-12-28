@@ -489,9 +489,6 @@ table.matches tr.top td.rank { color: var(--hull); font-weight: 600; }
 .suit .meter i.on { background: currentColor; }
 .match-group > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-4); align-items: baseline; margin-bottom: var(--space-2); }
 .match-group h3 { margin: 0; font: var(--text-heading); font-size: 17px; color: var(--hull); }
-/* The account (charterer) next to a cargo's name: it matters to brokers, so it stands out */
-.acct { margin-left: var(--space-2); padding: 1px 6px; border-radius: var(--radius-sm); background: var(--chart-sunk); border: 1px solid var(--line); font: var(--text-label); letter-spacing: 0.04em; color: var(--hull); vertical-align: 2px; white-space: nowrap; }
-.pick-list .acct { margin-left: 0; vertical-align: 0; }
 .match-group > header p { grid-column: 1; margin: 2px 0 0; }
 .match-group > header .count { grid-column: 2; grid-row: 1; font: var(--text-small); }
 .fit { font: var(--text-small); white-space: nowrap; }

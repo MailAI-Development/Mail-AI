@@ -107,10 +107,10 @@ const NewTag = () => <span className="new-tag">New</span>;
 /** The cargo you're finding vessels for. */
 function CargoHead({ c, n, hidden }: { c: CargoView; n: number; hidden: number }) {
   const w = dwtWindow(c);
-  const facts = [`Laycan ${shortLaycan(c.laycan) ?? "not given"}`, w ? `takes ${k(w[0])}–${k(w[1])} DWT` : c.vessel].filter(Boolean);
+  const facts = [c.account, `Laycan ${shortLaycan(c.laycan) ?? "not given"}`, w ? `takes ${k(w[0])}–${k(w[1])} DWT` : c.vessel].filter(Boolean);
   return (
     <header>
-      <h3>{cargoName(c)}{c.account && <span className="acct">{c.account}</span>}</h3>
+      <h3>{cargoName(c)}</h3>
       <p>
         <Place name={c.load_location} z={c.zone} /> → {c.discharge_location ?? "?"}
         <span className="muted"> · {facts.join(" · ")}</span>
@@ -210,10 +210,10 @@ function TrackPicker({ vessels, cargoes, tracking, side }: { vessels: VesselView
     if (side === "vessel")
       return vessels
         .filter((v) => has(q, v.name, v.open_location, v.zone, v.open_date, v.from, v.subject, vesselSegment(v.dwt_k), v.dwt_k != null && `${fmtK(v.dwt_k)}K`))
-        .map((v) => ({ key: vesselKey(v), label: vesselName(v), account: null as string | null, detail: [v.open_location, zone(v.zone), v.open_date, vesselSegment(v.dwt_k)].filter(Boolean).join(" · "), from: v.from }));
+        .map((v) => ({ key: vesselKey(v), label: vesselName(v), detail: [v.open_location, zone(v.zone), v.open_date, vesselSegment(v.dwt_k)].filter(Boolean).join(" · "), from: v.from }));
     return cargoes
       .filter((c) => has(q, c.cargo, c.account, c.load_location, c.discharge_location, c.zone, c.laycan, c.vessel, c.from, c.subject, ...cargoSegments(c)))
-      .map((c) => ({ key: cargoKey(c), label: cargoName(c), account: c.account, detail: [`${c.load_location ?? "?"} → ${c.discharge_location ?? "?"}`, zone(c.zone), shortLaycan(c.laycan)].filter(Boolean).join(" · "), from: c.from }));
+      .map((c) => ({ key: cargoKey(c), label: cargoName(c), detail: [c.account, `${c.load_location ?? "?"} → ${c.discharge_location ?? "?"}`, zone(c.zone), shortLaycan(c.laycan)].filter(Boolean).join(" · "), from: c.from }));
   }, [side, q, vessels, cargoes]);
   // A–Z by name, so a vessel or cargo is easy to find.
   const sorted = useMemo(() => [...items].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }) || a.detail.localeCompare(b.detail)), [items]);
@@ -275,7 +275,7 @@ function TrackPicker({ vessels, cargoes, tracking, side }: { vessels: VesselView
             <li key={i.key}>
               <label className="clip">
                 <input type="checkbox" checked={!!tracking.watchFor(side, i.key)} onChange={(e) => (e.target.checked ? track([i]) : untrack([i]))} />
-                <b>{i.label}</b>{i.account && <span className="acct">{i.account}</span>} <span className="muted">{i.detail}</span>
+                <b>{i.label}</b> <span className="muted">{i.detail}</span>
               </label>
             </li>
           ))}
