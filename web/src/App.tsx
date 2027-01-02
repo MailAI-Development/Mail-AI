@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { AccountInfo } from "@azure/msal-browser";
 import { count } from "./count";
+import { ackForwarded, collectForwarded, forwardedId, type ForwardedItem } from "./forward";
+import { ForwardAddress } from "./ForwardAddress";
 import { initAuth, renewSignIn, signIn, signOut, SignInNeeded } from "./auth";
 import { listFolders, listMessages, type Folder, type Message } from "./graph";
 import { FolderPicker, folderNames, initialFolders, saveFolders } from "./FolderPicker";
@@ -320,6 +322,51 @@ function Workspace({ accountId }: { accountId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listening, store, folderIds.join(",")]);
 
+  // Forwarded emails (forward.ts): collect what the server found, now and every minute while the tab is open, save it
+  // like any other email and have the server delete it. Notices (Gmail's confirmation code) stay until dismissed.
+  const [forwardNotices, setForwardNotices] = useState<ForwardedItem[]>([]);
+  useEffect(() => {
+    if (!store) return;
+    let cancelled = false;
+    let collecting = false;
+    async function collect() {
+      if (cancelled || collecting) return;
+      collecting = true;
+      try {
+        const items = await collectForwarded();
+        const found = items.filter((i) => !i.notice);
+        for (const i of found) {
+          const e: StoredEmail = { id: forwardedId(i.id), received: i.received, from: i.from, subject: i.subject, webLink: "", vessels: i.vessels, cargoes: i.cargoes };
+          await store!.put(e);
+          setEmails((cur) => [...cur.filter((x) => x.id !== e.id), e]);
+          if (e.vessels.length || i.cargoes.length) {
+            setFresh((cur) => new Set([...cur, ...e.vessels.map((_, n) => `${e.id}:${n}`), ...i.cargoes.map((_, n) => `${e.id}:c${n}`)]));
+          }
+        }
+        const notes = items.filter((i) => i.notice);
+        if (notes.length) setForwardNotices((cur) => [...cur, ...notes.filter((n) => !cur.some((c) => c.id === n.id))]);
+        if (found.length) {
+          await ackForwarded(found.map((i) => i.id));
+          fetchStatus().then(setStatus).catch(() => {});
+        }
+      } catch {
+        // offline or signed out for a moment: try again next minute
+      } finally {
+        collecting = false;
+      }
+    }
+    collect();
+    const timer = setInterval(collect, 60e3);
+    const onVisible = () => document.visibilityState === "visible" && collect();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [store]);
+  const dismissNotice = (id: number) => (setForwardNotices((cur) => cur.filter((n) => n.id !== id)), ackForwarded([id]).catch(() => {}));
+
   // While the tab is in the background, show the count of new rows in its title.
   const unseenCount = useRef(0);
   useEffect(() => {
@@ -453,11 +500,21 @@ function Workspace({ accountId }: { accountId: string }) {
         </section>
       )}
 
+      {forwardNotices.map((n) => (
+        <div className="notice forward-notice" key={n.id}>
+          <p><b>{n.from === "Gmail" ? "Gmail sent a forwarding confirmation" : "About a forwarded email"}</b>{n.subject ? `: ${n.subject}` : ""}</p>
+          <pre>{n.notice}</pre>
+          <button className="link" onClick={() => dismissNotice(n.id)}>Dismiss</button>
+        </div>
+      ))}
+
       <AddEmails
         store={store} disabled={expired}
         onSaved={(e) => setEmails((cur) => [...cur.filter((x) => x.id !== e.id), e])}
         onLimit={(err) => (setLimitHit(err.reason), setStatus(err.status))}
-      />
+      >
+        <ForwardAddress />
+      </AddEmails>
 
       <Results
         emails={emails}
