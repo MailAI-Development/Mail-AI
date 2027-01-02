@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { AccountInfo } from "@azure/msal-browser";
+import { count } from "./count";
 import { initAuth, renewSignIn, signIn, signOut, SignInNeeded } from "./auth";
 import { listFolders, listMessages, type Folder, type Message } from "./graph";
 import { FolderPicker, folderNames, initialFolders, saveFolders } from "./FolderPicker";
@@ -45,6 +46,7 @@ export default function App() {
         const q = new URLSearchParams(window.location.search);
         const wantsGuest = q.has("try") || q.has("sample") || localStorage.getItem(GUEST_KEY) === "1";
         setPhase(a ? "in" : wantsGuest ? "guest" : "out");
+        count(a ? "app_signed_in" : wantsGuest ? "app_guest" : "app_signed_out", true);
       })
       .catch((e) => {
         setAuthError(String(e?.errorCode || e?.message || e));
@@ -78,7 +80,7 @@ export default function App() {
           <button className="primary" onClick={() => signIn()}>Try again</button>
         </div>
       )}
-      {phase === "out" && <SignedOut onTry={() => (localStorage.setItem(GUEST_KEY, "1"), setPhase("guest"))} />}
+      {phase === "out" && <SignedOut onTry={() => (localStorage.setItem(GUEST_KEY, "1"), setPhase("guest"), count("app_guest", true))} />}
       {phase === "guest" && <Guest onLeave={() => (localStorage.removeItem(GUEST_KEY), setPhase("out"))} />}
       {phase === "in" && account && <Workspace accountId={account.homeAccountId} />}
     </div>

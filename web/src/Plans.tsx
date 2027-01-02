@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { count } from "./count";
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import {
@@ -15,6 +16,7 @@ export function Plans({ status, onPaid, onClose }: { status: Status; onPaid: (s:
   const [interval, setInterval] = useState<Interval>("annual");
   const [chosen, setChosen] = useState<Plan | null>(null);
   const [err, setErr] = useState("");
+  useEffect(() => count("plans_open", true), []);
 
   const sessionId = useRef("");
   const fetchClientSecret = useCallback(async () => {
@@ -84,7 +86,7 @@ export function Plans({ status, onPaid, onClose }: { status: Status; onPaid: (s:
             <div key={p} className={p === "pro" ? "plan-card featured" : "plan-card"}>
               <div className="plan-name">
                 <h3>{info.name}</h3>
-                {p === "pro" && <span className="badge">Most popular</span>}
+                {p === "pro" && <span className="badge">Recommended</span>}
               </div>
               <p className="price">£{price}<span>/{interval === "annual" ? "year" : "month"}</span></p>
               {interval === "annual" && <p className="muted small">£{(info.annual / 12).toFixed(2)} a month, billed yearly</p>}

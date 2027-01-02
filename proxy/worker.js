@@ -9,6 +9,7 @@
  *   GET  /v2/guest     drag-in mode (mailai.uk/app without signing in): -> {"left", "limit"} free emails today
  *   POST /v2/guest     body {"subject", "body"} -> /v2/extract's output plus "left"; GUEST_PER_VISITOR a day per
  *                      visitor (hashed IP) and GUEST_PER_DAY in total (D1 try_usage, keys prefixed "g:")
+ *   POST /v2/event     body {"e": name}: adds one to that step's count for today (D1 events), anonymous; -> 204
  *   GET  /v2/me        plan, trial and usage for the signed-in user (account.js)
  *   POST /v2/checkout, /v2/checkout/confirm, /v2/billing-portal, /stripe/webhook   Stripe billing (stripe.js)
  *   POST /kofi/webhook legacy: records Ko-fi payments (kofi.js)
@@ -18,7 +19,7 @@
  *          STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PORTAL_CONFIG, STRIPE_CHECKOUT_ALLOW.
  * Vars (wrangler.toml): OPENAI_MODEL_V2 (default gpt-5.4-mini), OPENAI_REASONING_V2 (optional reasoning effort,
  * e.g. "low"; the model's default when unset), MAX_INPUT_CHARS, MS_CLIENT_ID.
- * D1 binding DB (migrations/): users (incl. Stripe plan), subscriptions (Ko-fi), usage, grants.
+ * D1 binding DB (migrations/): users (incl. Stripe plan), subscriptions (Ko-fi), usage, grants, try_usage, events.
  */
 
 import { SYSTEM_PROMPT, RESPONSE_FORMAT, trimBody, cleanVessels, cleanCargoes } from "./extract.js";
@@ -179,6 +180,35 @@ async function runExtraction(env, text) {
   const data = await resp.json();
   const parsed = JSON.parse(data.choices[0].message.content);
   return { vessels: cleanVessels(parsed.vessels), cargoes: cleanCargoes(parsed.cargoes) };
+}
+
+// Anonymous usage counts (D1 events): one number per step per day, nothing about who. The site and app send these
+// with navigator.sendBeacon (website/count.js, web/src/count.ts); ?nocount in the address stops a browser counting.
+const EVENTS = new Set([
+  "home_visit",      // homepage opened (once per browser tab session)
+  "home_video",      // demo video started
+  "home_sample",     // "Or load a sample" in the homepage try box
+  "home_trial",      // a "Start free trial" / "Try a sample" link on the homepage clicked
+  "app_signed_out",  // app opened while signed out
+  "app_guest",       // app opened without signing in (drag-in / try mode)
+  "app_sample",      // sample list shown in the app
+  "signin_click",    // "Sign in with Microsoft" clicked
+  "app_signed_in",   // app opened signed in
+  "plans_open",      // plans shown in the app
+  "checkout_start",  // a plan chosen, Stripe checkout opened
+]);
+const BOT_UA = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit/i;
+async function handleEvent(request, env) {
+  let name = "";
+  try {
+    name = String((await request.json())?.e || "");
+  } catch {}
+  if (!EVENTS.has(name) || BOT_UA.test(request.headers.get("user-agent") || "")) return new Response(null, { status: 204 });
+  const day = new Date().toISOString().slice(0, 10);
+  await env.DB.prepare(
+    "INSERT INTO events (day, name, count) VALUES (?1, ?2, 1) ON CONFLICT (day, name) DO UPDATE SET count = count + 1",
+  ).bind(day, name).run();
+  return new Response(null, { status: 204 });
 }
 
 // "Try it" box on the homepage: no sign-in, so it's limited per visitor per day and in total per day.
@@ -382,6 +412,10 @@ export default {
     if (pathname === "/v2/guest") {
       if (request.method !== "POST" && request.method !== "GET") return json(405, { detail: "Method not allowed" });
       return handleGuest(request, env);
+    }
+    if (pathname === "/v2/event") {
+      if (request.method !== "POST") return json(405, { detail: "Method not allowed" });
+      return handleEvent(request, env);
     }
     if (pathname === "/v2/me") {
       if (request.method !== "GET") return json(405, { detail: "Method not allowed" });

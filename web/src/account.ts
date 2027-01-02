@@ -1,3 +1,4 @@
+import { count } from "./count";
 import { idToken } from "./auth";
 
 export type Plan = "starter" | "pro" | "max";
@@ -35,6 +36,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 
 /** Client secret for Stripe's embedded checkout. */
 export async function startCheckout(plan: Plan, interval: Interval): Promise<string> {
+  count("checkout_start");
   return (await post<{ clientSecret: string }>("/v2/checkout", { plan, interval, app_url: appUrl() })).clientSecret;
 }
 

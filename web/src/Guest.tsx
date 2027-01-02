@@ -8,6 +8,7 @@ import { extractGuest, GuestLimit, guestAllowance, looksRelevant, pool } from ".
 import { ACCEPT, fromText, htmlToText, readFile, type Dropped } from "./dropped";
 import { loadZones } from "./zones";
 import { sample } from "./sample";
+import { count } from "./count";
 import { VesselStore, type StoredEmail } from "./store";
 import { ClearButton, Results, useCounts } from "./Results";
 import { Ping } from "./Brand";
@@ -44,7 +45,7 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
     loadZones().finally(() => setZonesReady(true));
     guestAllowance().then(setAllowance).catch(() => {});
     // /app/?try&sample opens straight onto the sample list.
-    if (new URLSearchParams(window.location.search).has("sample")) setDemo(sample());
+    if (new URLSearchParams(window.location.search).has("sample")) (setDemo(sample()), count("app_sample", true));
     // Dev only: /?try&test loads the bigger test set for Matches.
     if (import.meta.env.DEV && new URLSearchParams(window.location.search).has("test")) import("./testdata").then((m) => setDemo(m.testData()));
     VesselStore.open("guest")
@@ -159,6 +160,7 @@ export function Guest({ onLeave }: { onLeave: () => void }) {
 
   function showSample() {
     setDemo(sample());
+    count("app_sample");
     setRefOnly(null);
     requestAnimationFrame(() => demoNotice.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
