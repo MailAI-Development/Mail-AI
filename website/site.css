@@ -154,11 +154,6 @@ section.block { padding: var(--space-12) 0; }
 .steps h3 { font: var(--text-subheading); margin: var(--space-3) 0 var(--space-2); }
 .steps p { color: var(--hull-muted); }
 
-.quote { display: grid; grid-template-columns: 1fr auto; gap: var(--space-8); align-items: center; padding: var(--space-8); background: var(--chart-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); }
-.quote blockquote { font: var(--text-heading); letter-spacing: -0.01em; max-width: 720px; }
-.quote figcaption { margin-top: var(--space-4); font: var(--text-small); color: var(--hull-muted); }
-.quote img { height: 56px; width: auto; opacity: 0.9; }
-[data-theme="dark"] .quote img { filter: invert(1) hue-rotate(180deg); }
 
 .contact { display: grid; grid-template-columns: 1fr auto; gap: var(--space-8); align-items: center; padding: var(--space-8); background: var(--chart-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .contact p { margin-top: var(--space-3); color: var(--hull-muted); max-width: 560px; }
@@ -231,7 +226,7 @@ section.block { padding: var(--space-12) 0; }
   .display { font-size: 40px; line-height: 44px; }
   .hero { padding-top: 56px; }
   .steps, .features, .plans { grid-template-columns: 1fr; }
-  .quote, .contact { grid-template-columns: 1fr; }
+  .contact { grid-template-columns: 1fr; }
   .site-footer .copy { margin-left: 0; }
 }
 @media (max-width: 520px) {
@@ -277,7 +272,7 @@ html.reveal .preview { --reveal-delay: 320ms; }
 /* Testimonial under the demo video. The logo is a transparent mask (logos/charterhouse-mask.png), filled with the
    text colour, so it's near-black in light mode and near-white in dark mode. */
 .testimonial figure { max-width: 820px; text-align: center; }
-.testimonial .quote { margin: 0; font: var(--text-heading); letter-spacing: -0.01em; color: var(--hull); }
+.testimonial-text { margin: 0; font: var(--text-heading); letter-spacing: -0.01em; color: var(--hull); }
 .testimonial figcaption { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); margin-top: var(--space-6); }
 .testimonial-logo {
   display: block; width: 180px; aspect-ratio: 404 / 136; background: var(--hull);
