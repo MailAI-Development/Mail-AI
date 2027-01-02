@@ -90,7 +90,7 @@
   function matchTable(side) {
     if (!side.rows.length) {
       return '<p class="empty">None of the sample ' + (side.head === "Cargo" ? "cargoes fit these vessels" : "vessels fit these cargoes") +
-        ". Signed in, Mail AI matches against every list and order in your inbox.</p>";
+        ".</p>";
     }
     return table(
       '<th>Suitability</th><th>Yours</th><th>' + side.head + '</th><th>' + (side.head === "Cargo" ? "Load, laycan" : "Open") +
@@ -110,7 +110,7 @@
       .then(function (sides) {
         box.innerHTML = sides.map(function (side) {
           return '<h3>' + esc(side.title) + " <span>" + side.rows.length + "</span></h3>" + matchTable(side);
-        }).join("") + '<p class="try-note">Matched against a made-up sample market. Signed in, Mail AI matches your whole inbox and alerts you to each good new match.</p>';
+        }).join("") + '<p class="try-note">Matched against a made-up sample market.</p>';
       })
       .catch(function () { box.remove(); }); // the tables below still show what was found
   }
