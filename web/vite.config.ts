@@ -20,7 +20,10 @@ export default defineConfig(({ command }) => ({
       input: {
         main: resolve(root, "index.html"),
         redirect: resolve(root, "redirect.html"), // MSAL v5 redirect bridge
+        trymatch: resolve(root, "src/tryMatch.ts"), // homepage try box: sample matches (website/try.js loads /app/trymatch.js)
       },
+      // trymatch keeps a fixed name so the homepage can load it; everything else is hashed as usual.
+      output: { entryFileNames: (chunk) => (chunk.name === "trymatch" ? "trymatch.js" : "assets/[name]-[hash].js") },
     },
   },
   server: {

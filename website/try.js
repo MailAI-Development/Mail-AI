@@ -1,6 +1,14 @@
 /* "Try it" box on the homepage: sends one pasted email to POST /v2/try (no sign-in, limited per day)
    and draws the vessels and cargoes it finds, in the same table style as the hero preview. */
 (function () {
+  // Sample dates relative to today, so the samples never look stale: "4-7 JAN", or "30 JAN-2 FEB" across a month end.
+  var MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  function day(n) { var d = new Date(); d.setDate(d.getDate() + n); return { d: d.getDate(), m: MON[d.getMonth()] }; }
+  function one(n) { return day(n).d + " " + day(n).m; }
+  function range(a, b, sep) {
+    var x = day(a), y = day(b);
+    return x.m === y.m ? x.d + (sep || "-") + y.d + " " + x.m : one(a) + "-" + one(b);
+  }
   var SAMPLES = {
     vessels: [
       "Subject: OPEN TONNAGE LIST - SUPRAMAX / ULTRAMAX",
@@ -9,9 +17,9 @@
       "",
       "Please find our open tonnage below:",
       "",
-      "MV OCEAN PEARL 58K DWT / BLT 2014 - OPEN SINGAPORE 02-05 DEC",
-      "MV ATLANTIC DAWN 63K DWT / BLT 2017 - OPEN SANTOS 10 DEC",
-      "MV KESTREL BAY 57K DWT / BLT 2011 - OPEN ISKENDERUN 05/08 DEC",
+      "MV OCEAN PEARL 58K DWT / BLT 2014 - OPEN SINGAPORE " + range(2, 5),
+      "MV ATLANTIC DAWN 63K DWT / BLT 2017 - OPEN SANTOS " + one(10),
+      "MV KESTREL BAY 57K DWT / BLT 2011 - OPEN ISKENDERUN " + range(5, 8, "/"),
       "MV NORDIC TERN 61K DWT / BLT 2016 - OPEN QINGDAO PPT",
       "",
       "Pls revert with suitable cargoes.",
@@ -26,20 +34,20 @@
       "",
       "1) 55,000 MT 10PCT COAL",
       "RICHARDS BAY / KRISHNAPATNAM",
-      "15-24 DEC",
+      range(10, 18),
       "30,000 SHINC / 25,000 SHINC",
       "3.75 PCT TTL",
       "",
       "2) 33,000 MT 10PCT SOYABEAN MEAL",
       "PARANAGUA / RAVENNA",
-      "20-30 DEC",
+      range(12, 20),
       "6,000 SSHEX / 4,000 SSHEX",
       "5 PCT TTL",
       "",
       "3) ACCT STEELWAY",
       "35,000 MT 5PCT STEEL COILS",
       "TIANJIN / JEBEL ALI",
-      "10-15 DEC",
+      range(6, 12),
       "3.75 PCT",
       "",
       "Baltic Desk",
@@ -70,14 +78,46 @@
     if (a == null || b == null || a === b) return (a != null ? a : b) + "K";
     return a + "-" + b + "K";
   }
-  function table(head, rows) {
+  function table(head, rows, cls) {
     // "in": already shown (reveal.js only fades in what was on the page at load, so it would stay invisible)
-    return '<div class="preview in"><div class="scroll"><table class="positions"><thead><tr>' + head +
+    return '<div class="preview in"><div class="scroll"><table class="positions' + (cls ? " " + cls : "") + '"><thead><tr>' + head +
       "</tr></thead><tbody>" + rows + "</tbody></table></div></div>";
+  }
+
+  // Sample matches, shown first: what was pasted, matched against a made-up market with the app's own matching
+  // (/app/trymatch.js, built from web/src/tryMatch.ts). Loaded only once something has been extracted.
+  var MARK = { ok: "✓", near: "~", unknown: "?" };
+  function matchTable(side) {
+    if (!side.rows.length) {
+      return '<p class="empty">None of the sample ' + (side.head === "Cargo" ? "cargoes fit these vessels" : "vessels fit these cargoes") +
+        ".</p>";
+    }
+    return table(
+      '<th>Suitability</th><th>Yours</th><th>' + side.head + '</th><th>' + (side.head === "Cargo" ? "Load, laycan" : "Open") +
+        "</th><th>Size</th><th>Ballast</th><th>Timing</th>",
+      side.rows.map(function (m) {
+        return "<tr>" + cell(m.suitability, "suit" + (m.best ? " best" : "")) + cell(m.yours) +
+          cell(m.theirs, "vessel") + '<td class="nowrap">' + esc(m.theirsPlace || "–") + (m.theirsZone !== "UNKNOWN" ? '<span class="cc">' + esc(m.theirsZone) + "</span>" : "") +
+          (m.theirsDate ? " · " + esc(m.theirsDate) : "") + "</td>" +
+          m.checks.map(function (k) {
+            return '<td class="fit ' + esc(k.verdict) + '" title="' + esc(k.text) + '">' + esc((MARK[k.verdict] || "") + " " + k.short) + "</td>";
+          }).join("") + "</tr>";
+      }).join(""), "tight");
+  }
+  function showMatches(data, box) {
+    import("/app/trymatch.js")
+      .then(function () { return window.mailaiTryMatches(data); })
+      .then(function (sides) {
+        box.innerHTML = sides.map(function (side) {
+          return '<h3>' + esc(side.title) + " <span>" + side.rows.length + "</span></h3>" + matchTable(side);
+        }).join("") + '<p class="try-note">Matched against a made-up sample market.</p>';
+      })
+      .catch(function () { box.remove(); }); // the tables below still show what was found
   }
 
   function render(data) {
     var v = data.vessels || [], c = data.cargoes || [], html = "";
+    if (v.length || c.length) html += '<div class="try-matches"></div>';
     if (v.length) {
       html += '<h3>Vessels <span>' + v.length + "</span></h3>" + table(
         '<th>Vessel</th><th class="num">DWT</th><th class="num">Built</th><th>Open</th><th>Date</th>',
@@ -103,6 +143,8 @@
       '<a class="btn" href="/app/?try">Drop in more emails, no sign-in</a></div>';
     result.innerHTML = html;
     result.hidden = false;
+    var box = result.querySelector(".try-matches");
+    if (box) showMatches(data, box);
   }
 
   function setStatus(msg, isError) {
