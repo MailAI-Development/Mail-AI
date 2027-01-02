@@ -8,8 +8,9 @@ const OURS_BEFORE = "2026-12-01";
 const since = new Date(Date.now() - (DAYS - 1) * 864e5).toISOString().slice(0, 10);
 
 function query(sql) {
-  const out = execFileSync("npx", ["wrangler", "d1", "execute", "mailai", "--remote", "--json", "--command", sql], {
-    encoding: "utf8", shell: process.platform === "win32", stdio: ["ignore", "pipe", "ignore"],
+  // Through a shell (npx is npx.cmd on Windows), so the query is one quoted argument; it never contains a double quote.
+  const out = execFileSync(`npx wrangler d1 execute mailai --remote --json --command "${sql.replace(/\s+/g, " ")}"`, {
+    encoding: "utf8", shell: true, stdio: ["ignore", "pipe", "ignore"],
   });
   return JSON.parse(out)[0].results;
 }
