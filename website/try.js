@@ -71,7 +71,8 @@
     return a + "-" + b + "K";
   }
   function table(head, rows) {
-    return '<div class="preview"><div class="scroll"><table class="positions"><thead><tr>' + head +
+    // "in": already shown (reveal.js only fades in what was on the page at load, so it would stay invisible)
+    return '<div class="preview in"><div class="scroll"><table class="positions"><thead><tr>' + head +
       "</tr></thead><tbody>" + rows + "</tbody></table></div></div>";
   }
 

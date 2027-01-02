@@ -362,7 +362,7 @@ button.icon:hover:not(:disabled) { background: var(--chart-sunk); color: var(--h
   .welcome .lede { font-size: 17px; }
 }
 
-/* Plan card title row with the "Most popular" label */
+/* Plan card title row with the "Recommended" label */
 .plan-name { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 
 strong, b { font-weight: 600; }

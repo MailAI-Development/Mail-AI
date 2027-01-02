@@ -1,3 +1,4 @@
+import { count } from "./count";
 import { AuthError, InteractionRequiredAuthError, PublicClientApplication, type AccountInfo } from "@azure/msal-browser";
 
 // Entra app registration "Mail AI". A public identifier, not a secret.
@@ -39,6 +40,7 @@ export async function initAuth(): Promise<AccountInfo | null> {
 }
 
 export function signIn() {
+  count("signin_click");
   return msal.loginRedirect({ scopes: GRAPH_SCOPES, prompt: "select_account" });
 }
 
