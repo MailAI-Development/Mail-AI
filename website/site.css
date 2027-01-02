@@ -274,11 +274,13 @@ html.reveal .preview { --reveal-delay: 320ms; }
 /* Benefits with no label above them: the heading sits under the rule */
 .steps.checks h3 { margin-top: 0; }
 
-/* Testimonial under the demo video. The logo has a white background: multiply drops it on the cream page;
-   in dark mode it's inverted (navy on white -> light on black) and screened so the black drops out. */
+/* Testimonial under the demo video. The logo is a transparent mask (logos/charterhouse-mask.png), filled with the
+   text colour, so it's near-black in light mode and near-white in dark mode. */
 .testimonial figure { max-width: 820px; text-align: center; }
 .testimonial .quote { margin: 0; font: var(--text-heading); letter-spacing: -0.01em; color: var(--hull); }
 .testimonial figcaption { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); margin-top: var(--space-6); }
-.testimonial-logo { width: 180px; height: auto; mix-blend-mode: multiply; }
-[data-theme="dark"] .testimonial-logo { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
+.testimonial-logo {
+  display: block; width: 180px; aspect-ratio: 404 / 136; background: var(--hull);
+  -webkit-mask: url("logos/charterhouse-mask.png") center / contain no-repeat; mask: url("logos/charterhouse-mask.png") center / contain no-repeat;
+}
 .testimonial .who { font: var(--text-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--hull-muted); }
