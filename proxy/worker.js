@@ -10,6 +10,8 @@
  *   POST /v2/guest     body {"subject", "body"} -> /v2/extract's output plus "left"; GUEST_PER_VISITOR a day per
  *                      visitor (hashed IP) and GUEST_PER_DAY in total (D1 try_usage, keys prefixed "g:")
  *   POST /v2/event     body {"e": name}: adds one to that step's count for today (D1 events), anonymous; -> 204
+ *   /v2/forward, /v2/forward/reset, /v2/forwarded, /v2/forwarded/ack   forwarding address and what it received (forward.js)
+ *   email()            forwarded emails from Cloudflare Email Routing (forward.js)
  *   GET  /v2/me        plan, trial and usage for the signed-in user (account.js)
  *   POST /v2/checkout, /v2/checkout/confirm, /v2/billing-portal, /stripe/webhook   Stripe billing (stripe.js)
  *   POST /kofi/webhook legacy: records Ko-fi payments (kofi.js)
@@ -19,13 +21,14 @@
  *          STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PORTAL_CONFIG, STRIPE_CHECKOUT_ALLOW.
  * Vars (wrangler.toml): OPENAI_MODEL_V2 (default gpt-5.4-mini), OPENAI_REASONING_V2 (optional reasoning effort,
  * e.g. "low"; the model's default when unset), MAX_INPUT_CHARS, MS_CLIENT_ID.
- * D1 binding DB (migrations/): users (incl. Stripe plan), subscriptions (Ko-fi), usage, grants, try_usage, events.
+ * D1 binding DB (migrations/): users (incl. Stripe plan), subscriptions (Ko-fi), usage, grants, try_usage, events, forward_addresses, forwarded.
  */
 
 import { SYSTEM_PROMPT, RESPONSE_FORMAT, trimBody, cleanVessels, cleanCargoes } from "./extract.js";
 import { verifyMicrosoftToken } from "./auth.js";
 import { getOrCreateUser, getStatus, consume, refund } from "./account.js";
 import { handleKofiPayment } from "./kofi.js";
+import { handleForwardApi, receiveEmail } from "./forward.js";
 import { checkoutAllowed, createCheckout, confirmCheckout, createPortal, verifyWebhook, subscriptionIdFromEvent, syncSubscription } from "./stripe.js";
 
 // Where Stripe sends people back to. The client says which; only these are accepted.
@@ -388,6 +391,11 @@ async function serveMedia(request, env) {
 }
 
 export default {
+  // Forwarded emails (Cloudflare Email Routing for FORWARD_DOMAIN): forward.js.
+  async email(message, env) {
+    await receiveEmail(message, env, runExtraction);
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
     const { pathname } = url;
@@ -416,6 +424,11 @@ export default {
     if (pathname === "/v2/event") {
       if (request.method !== "POST") return json(405, { detail: "Method not allowed" });
       return handleEvent(request, env);
+    }
+    if (/^\/v2\/forward(ed)?(\/(reset|ack))?$/.test(pathname)) {
+      const user = await webUser(request, env);
+      if (!user) return json(401, { detail: "Unauthorized" });
+      return handleForwardApi(request, env, await getOrCreateUser(env, user), pathname);
     }
     if (pathname === "/v2/me") {
       if (request.method !== "GET") return json(405, { detail: "Method not allowed" });

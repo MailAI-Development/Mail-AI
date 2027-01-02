@@ -43,7 +43,7 @@
       <ul>
         <li>Mail AI has <strong>read-only</strong> access to your mail. It can't send, move or delete anything.</li>
         <li>It only reads the folder and dates you choose, when you click <em>Extract from emails</em>, or while you have it listening for new emails.</li>
-        <li>The text of position lists and cargo orders is sent for extraction and the results come back to your browser. <strong>We don't store your emails or anything extracted from them.</strong></li>
+        <li>The text of position lists and cargo orders is sent for extraction and the results come back to your browser. <strong>We don't store your emails or anything extracted from them.</strong> The one exception is emails you forward to Mail AI: what was found in them waits until your app collects it, for at most 14 days.</li>
         <li>We keep a small account record: who you are, your plan, and how many emails you processed each day.</li>
       </ul>
 
@@ -69,6 +69,20 @@
         <li>Emails you add yourself, by pasting them or dropping saved files, are read in your browser and extracted in the same way.</li>
       </ol>
 
+      <h2>Forwarding emails to Mail AI</h2>
+      <p>
+        Signed in, you can also forward emails to your own Mail AI address (for example from a forwarding rule). Mail AI's
+        server receives them through Cloudflare. An email that doesn't look like a position list or cargo order is dropped
+        straight away. For the rest, the subject and text are sent to OpenAI's API to extract the vessels and cargoes, exactly
+        as above, and the email itself is then discarded.
+      </p>
+      <p>
+        Because a forwarded email can arrive while Mail AI isn't open, what was found in it waits on our server until the app
+        collects it: the vessels and cargo orders, with the email's sender, subject and the time it arrived. It is deleted as
+        soon as the app has saved it in your browser, and in any case after 14 days. The email text is never kept. Anyone who
+        knows your address can send to it, so keep it private. "New address" in the app replaces it, and the old one stops
+        working.
+      </p>
       <h2>Matching</h2>
       <p>
         Matching vessels to cargoes happens entirely in your browser, using the positions and cargo orders already saved there.
@@ -106,11 +120,12 @@
           <tr><td>Your Microsoft account ID, name and email address</td><td>To recognise you and to match a subscription to your account.</td></tr>
           <tr><td>When your trial started, your plan, and Stripe customer and subscription IDs</td><td>To know what you're entitled to.</td></tr>
           <tr><td>How many emails you processed each day (a number, not the emails)</td><td>For the daily limit on each plan.</td></tr>
+          <tr><td>Your forwarding address, and what was found in forwarded emails (vessels, cargo orders, sender, subject, time) until the app collects it, for at most 14 days</td><td>To get forwarded emails to you. Never the email text.</td></tr>
           <tr><td>Daily totals of steps on the site and in the app, such as homepage visits, samples opened and sign-in clicks</td><td>To see how many people get how far. These are plain counts per day with nothing about who. There are no cookies, no IP addresses and no visitor IDs.</td></tr>
         </tbody>
       </table>
       <p>
-        <strong>Not kept by us:</strong> your emails, the extracted positions and cargo orders, or your Excel exports. Exports are created
+        <strong>Not kept by us:</strong> your emails (including forwarded ones), the extracted positions and cargo orders, or your Excel exports. Exports are created
         in your browser. Your saved positions and cargo orders, what you choose to match and your alert settings, zones you set by hand and your light or dark choice are saved in your browser only.
         Your Microsoft sign-in is held by your browser, not by our server.
       </p>
@@ -127,7 +142,7 @@
         <tbody>
           <tr><td>Microsoft</td><td>Sign-in, and reading your mail on your behalf</td></tr>
           <tr><td>OpenAI</td><td>Extracting vessels and cargo orders from the text of emails</td></tr>
-          <tr><td>Cloudflare</td><td>Hosts this website and the app, runs Mail AI's server and stores the account record above</td></tr>
+          <tr><td>Cloudflare</td><td>Hosts this website and the app, runs Mail AI's server, receives forwarded emails and stores the records above</td></tr>
           <tr><td>Stripe</td><td>Payments and invoices</td></tr>
         </tbody>
       </table>

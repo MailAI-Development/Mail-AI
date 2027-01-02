@@ -3,7 +3,7 @@
  * Copied and pasted (Ctrl+V anywhere on the page), or dropped / chosen as .msg / .eml / .txt files (or dragged from classic Outlook).
  * They're extracted like the rest (and count towards the daily limit), saved with the others, and matched with them.
  */
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { extractEmail, looksRelevant, pool } from "./extract";
 import { ACCEPT, fromText, htmlToText, readFile, type Dropped } from "./dropped";
 import { LimitError } from "./account";
@@ -15,8 +15,10 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString
 
 type Item = { key: number; name: string; state: "reading" | "extracting" | "done" | "skipped" | "known" | "failed"; detail?: string };
 
-export function AddEmails({ store, disabled, onSaved, onLimit }: {
+export function AddEmails({ store, disabled, onSaved, onLimit, children }: {
   store: VesselStore | null; disabled: boolean; onSaved: (e: StoredEmail) => void; onLimit: (err: LimitError) => void;
+  /** Shown under "Or paste an email" (the forwarding address, when signed in). */
+  children?: ReactNode;
 }) {
   const [items, setItems] = useState<Item[]>([]);
   const [over, setOver] = useState(false);
@@ -120,6 +122,7 @@ export function AddEmails({ store, disabled, onSaved, onLimit }: {
         <textarea id="own-paste" rows={6} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder={"Subject: (optional first line)\n\nPaste the email here…"} />
         <button onClick={() => (add([{ name: "Pasted email", read: () => fromText(pasted) }]), setPasted(""))} disabled={!pasted.trim() || !store || disabled}>Add</button>
       </details>
+      {children}
       {refOnly && (
         <p className="small error">
           The new Outlook only passes on a link to the email. Open it, press <kbd>Ctrl</kbd>+<kbd>A</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd>, then <kbd>Ctrl</kbd>+<kbd>V</kbd> here instead.
